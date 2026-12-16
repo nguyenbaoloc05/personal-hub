@@ -4,6 +4,8 @@ import {
   DEFAULT_ACTIVE_POMODORO,
   DEFAULT_AI_PROMPT_DRAFT,
   DEFAULT_SETTINGS,
+  normalizeLayoutMode,
+  normalizeThemeMode,
   type ActivePomodoroState,
   type AiPromptDraft,
   type AiTool,
@@ -281,7 +283,8 @@ function mapSettingsRow(row: Record<string, unknown> | null): {
       : '25-5'
 
   const settings: AppSettings = {
-    theme: row.theme === 'light' ? 'light' : 'dark',
+    theme: normalizeThemeMode(row.theme),
+    layoutMode: normalizeLayoutMode(row.layout_mode),
     soundEnabled: typeof row.sound_enabled === 'boolean' ? row.sound_enabled : true,
     pomodoroPreset: preset,
     focusMinutes,
@@ -417,6 +420,7 @@ export async function fetchAllUserData(userId: string): Promise<HydratedUserData
       {
         user_id: userId,
         theme: mappedSettings.settings.theme,
+        layout_mode: mappedSettings.settings.layoutMode,
         sound_enabled: mappedSettings.settings.soundEnabled,
         pomodoro_preset: mappedSettings.settings.pomodoroPreset,
         focus_minutes: mappedSettings.settings.focusMinutes,
@@ -557,6 +561,7 @@ export async function upsertUserSettingsRemote(
   }
   if (patch.settings) {
     payload.theme = patch.settings.theme
+    payload.layout_mode = patch.settings.layoutMode
     payload.sound_enabled = patch.settings.soundEnabled
     payload.pomodoro_preset = patch.settings.pomodoroPreset
     payload.focus_minutes = patch.settings.focusMinutes

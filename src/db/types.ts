@@ -14,10 +14,31 @@ export type ProgressMode = 'auto' | 'manual'
 export type PomodoroPreset = '25-5' | '50-10' | 'custom'
 export type PomodoroPhase = 'focus' | 'break'
 export type PomodoroStatus = 'idle' | 'running' | 'paused'
-export type ThemeMode = 'dark' | 'light'
+export const THEME_MODES = ['minimal-calm', 'engineer-dark', 'midnight-nord'] as const
+export type ThemeMode = (typeof THEME_MODES)[number]
 
-export type NavTab = 'dashboard' | 'todo' | 'pomodoro' | 'study' | 'ai' | 'settings'
+export type LayoutMode = 'clean' | 'command-center'
+
+export type NavTab =
+  | 'dashboard'
+  | 'todo'
+  | 'pomodoro'
+  | 'study'
+  | 'telemetry'
+  | 'ai'
+  | 'scratchpad'
+  | 'settings'
 export type AiToolStatus = 'ready' | 'low' | 'cooldown'
+
+export function normalizeThemeMode(raw: unknown): ThemeMode {
+  if (raw === 'minimal-calm' || raw === 'light') return 'minimal-calm'
+  if (raw === 'midnight-nord') return 'midnight-nord'
+  return 'engineer-dark'
+}
+
+export function normalizeLayoutMode(raw: unknown): LayoutMode {
+  return raw === 'clean' ? 'clean' : 'command-center'
+}
 
 export interface Subtask {
   id: string
@@ -84,6 +105,7 @@ export interface LaunchLink {
 
 export interface AppSettings {
   theme: ThemeMode
+  layoutMode: LayoutMode
   soundEnabled: boolean
   pomodoroPreset: PomodoroPreset
   focusMinutes: number
@@ -162,7 +184,8 @@ export interface BackupPayload {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  theme: 'dark',
+  theme: 'engineer-dark',
+  layoutMode: 'command-center',
   soundEnabled: true,
   pomodoroPreset: '25-5',
   focusMinutes: 25,

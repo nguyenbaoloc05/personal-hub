@@ -28,49 +28,81 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-:root {
-  --radius: 0.625rem;
-  --background: oklch(0.99 0 0);
-  --foreground: oklch(0.145 0.005 285.82);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0.005 285.82);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0.005 285.82);
-  --primary: oklch(0.21 0.006 285.88);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.96 0.002 286.37);
-  --secondary-foreground: oklch(0.21 0.006 285.88);
-  --muted: oklch(0.96 0.002 286.37);
-  --muted-foreground: oklch(0.5 0.012 285.94);
-  --accent: oklch(0.955 0.004 286.32);
-  --accent-foreground: oklch(0.21 0.006 285.88);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.91 0.004 286.32);
-  --input: oklch(0.91 0.004 286.32);
-  --ring: oklch(0.55 0.16 264);
+/* 1. Minimal Calm — Light, airy, soft slate canvas */
+:root,
+:root[data-theme="minimal-calm"] {
+  --radius: 0.75rem;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0f172a;
+  --primary-foreground: #f8fafc;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #1e293b;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #eef2f7;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #3b82f6;
+  --scrollbar-thumb: #cbd5e1;
 }
 
-.dark {
-  --background: oklch(0.112 0.005 265);
-  --foreground: oklch(0.965 0.003 265);
-  --card: oklch(0.145 0.007 265);
-  --card-foreground: oklch(0.965 0.003 265);
-  --popover: oklch(0.155 0.008 265);
-  --popover-foreground: oklch(0.965 0.003 265);
-  --primary: oklch(0.955 0.004 265);
-  --primary-foreground: oklch(0.13 0.005 265);
-  --secondary: oklch(0.205 0.008 265);
-  --secondary-foreground: oklch(0.965 0.003 265);
-  --muted: oklch(0.195 0.007 265);
-  --muted-foreground: oklch(0.655 0.012 265);
-  --accent: oklch(0.22 0.009 265);
-  --accent-foreground: oklch(0.965 0.003 265);
-  --destructive: oklch(0.62 0.22 25.33);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.24 0.009 265);
-  --input: oklch(0.255 0.009 265);
-  --ring: oklch(0.68 0.16 250);
+/* 2. Engineer Dark — Obsidian Command Center */
+.dark,
+:root[data-theme="engineer-dark"] {
+  --radius: 0.625rem;
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #111114;
+  --card-foreground: #fafafa;
+  --popover: #141418;
+  --popover-foreground: #fafafa;
+  --primary: #f4f4f5;
+  --primary-foreground: #09090b;
+  --secondary: #1e1e22;
+  --secondary-foreground: #f4f4f5;
+  --muted: #18181b;
+  --muted-foreground: #a1a1aa;
+  --accent: #222227;
+  --accent-foreground: #fafafa;
+  --destructive: #ef4444;
+  --destructive-foreground: #fafafa;
+  --border: #27272a;
+  --input: #2e2e33;
+  --ring: #6366f1;
+  --scrollbar-thumb: #3f3f46;
+}
+
+/* 3. Midnight Nord — Calm blue-slate with soft pastel accents */
+:root[data-theme="midnight-nord"] {
+  --radius: 0.6875rem;
+  --background: #1e293b;
+  --foreground: #e2e8f0;
+  --card: #253347;
+  --card-foreground: #f1f5f9;
+  --popover: #29384d;
+  --popover-foreground: #f1f5f9;
+  --primary: #93c5fd;
+  --primary-foreground: #0f172a;
+  --secondary: #2d3d54;
+  --secondary-foreground: #e2e8f0;
+  --muted: #29374b;
+  --muted-foreground: #94a3b8;
+  --accent: #31425b;
+  --accent-foreground: #f1f5f9;
+  --destructive: #fca5a5;
+  --destructive-foreground: #1e293b;
+  --border: #364760;
+  --input: #3d506b;
+  --ring: #93c5fd;
+  --scrollbar-thumb: #475569;
 }
 
 @layer base {
@@ -84,7 +116,7 @@
   }
 
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background text-foreground font-sans transition-colors duration-200;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -95,18 +127,19 @@
   }
 }
 
+/* Minimal Calm keeps a gentle sans-serif typography feel even on small helper labels */
+:root[data-theme="minimal-calm"] body {
+  letter-spacing: -0.005em;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Sleek Command Center Scrollbars */
+/* Theme-aware thin scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: oklch(0.32 0.008 265) transparent;
-}
-
-:root:not(.dark) * {
-  scrollbar-color: oklch(0.78 0.006 265) transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .no-scrollbar::-webkit-scrollbar {

@@ -2,16 +2,16 @@ import * as React from 'react'
 import {
   Calendar,
   CheckSquare,
+  Columns2,
   CornerDownLeft,
   Cpu,
   GraduationCap,
   Inbox,
   Maximize2,
-  Moon,
+  Palette,
   Plus,
   Search,
   Settings,
-  Sun,
   Terminal,
   Timer,
 } from 'lucide-react'
@@ -33,7 +33,7 @@ import {
 } from '@/db/types'
 import { useData } from '@/store/DataContext'
 import { getTodayKey, getTomorrowKey } from '@/lib/date'
-import { useTheme } from '@/components/layout/ThemeProvider'
+import { THEME_OPTIONS, useTheme } from '@/components/layout/ThemeProvider'
 import { useToast } from '@/components/ui/toast'
 import { cn, createId } from '@/lib/utils'
 
@@ -55,7 +55,7 @@ export function QuickCaptureDialog({
   onTaskCreated,
 }: QuickCaptureDialogProps) {
   const { theme } = useTheme()
-  const { createTask, patchSettings } = useData()
+  const { settings, createTask, patchSettings } = useData()
   const { toast } = useToast()
 
   const [query, setQuery] = React.useState('')
@@ -190,17 +190,34 @@ export function QuickCaptureDialog({
         },
       },
       {
-        id: 'toggle-theme',
-        label: theme === 'dark' ? 'Chuyển sang Light mode' : 'Chuyển sang Dark mode',
-        keywords: 'theme dark light giao dien sang toi',
-        icon: theme === 'dark' ? Sun : Moon,
+        id: 'toggle-layout',
+        label:
+          settings.layoutMode === 'clean'
+            ? 'Chuyển bố cục sang Command Center'
+            : 'Chuyển bố cục sang Clean Mode',
+        keywords: 'layout mode clean command center bo cuc',
+        icon: Columns2,
         action: () => {
-          void patchSettings({ theme: theme === 'dark' ? 'light' : 'dark' })
+          void patchSettings({
+            layoutMode: settings.layoutMode === 'clean' ? 'command-center' : 'clean',
+          })
+          onOpenChange(false)
+        },
+      },
+      {
+        id: 'cycle-theme',
+        label: `Đổi Theme (hiện tại: ${THEME_OPTIONS.find((t) => t.id === theme)?.label ?? theme})`,
+        keywords: 'theme dark light calm nord engineer giao dien sang toi',
+        icon: Palette,
+        action: () => {
+          const idx = THEME_OPTIONS.findIndex((t) => t.id === theme)
+          const next = THEME_OPTIONS[(idx + 1) % THEME_OPTIONS.length] ?? THEME_OPTIONS[0]
+          void patchSettings({ theme: next.id })
           onOpenChange(false)
         },
       },
     ],
-    [onNavigate, onOpenChange, onOpenFocusMode, theme, patchSettings],
+    [onNavigate, onOpenChange, onOpenFocusMode, theme, settings.layoutMode, patchSettings],
   )
 
   const filteredCommands = React.useMemo(() => {

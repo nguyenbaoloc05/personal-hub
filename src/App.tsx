@@ -1,8 +1,11 @@
 import * as React from 'react'
 import { AlertCircle, RefreshCw, Terminal } from 'lucide-react'
-import type { NavTab, Task } from '@/db/types'
-import { AppShell, type MiniTimerInfo } from '@/components/layout/AppShell'
-import { useTheme } from '@/components/layout/ThemeProvider'
+import type { LayoutMode, NavTab, Task, ThemeMode } from '@/db/types'
+import {
+  AppShell,
+  getNavTabsForLayout,
+  type MiniTimerInfo,
+} from '@/components/layout/AppShell'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthContext'
 import { AuthView } from '@/features/auth/AuthView'
@@ -13,6 +16,7 @@ import { QuickCaptureDialog } from '@/features/todo/QuickCaptureDialog'
 import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
 import { FocusModeOverlay } from '@/features/pomodoro/FocusModeOverlay'
 import { CommandCenterView } from '@/features/command-center/CommandCenterView'
+import { CleanDashboardView } from '@/features/command-center/CleanDashboardView'
 
 const TodoView = React.lazy(() =>
   import('@/features/todo/TodoView').then((m) => ({ default: m.TodoView })),
@@ -22,6 +26,12 @@ const PomodoroView = React.lazy(() =>
 )
 const StudyView = React.lazy(() =>
   import('@/features/study/StudyView').then((m) => ({ default: m.StudyView })),
+)
+const TelemetryView = React.lazy(() =>
+  import('@/features/analytics/TelemetryView').then((m) => ({ default: m.TelemetryView })),
+)
+const ScratchpadView = React.lazy(() =>
+  import('@/features/command-center/ScratchpadView').then((m) => ({ default: m.ScratchpadView })),
 )
 const AiWorkbenchView = React.lazy(() =>
   import('@/features/ai-workbench/AiWorkbenchView').then((m) => ({ default: m.AiWorkbenchView })),
@@ -40,7 +50,6 @@ function ViewFallback() {
 
 function AuthenticatedWorkspace() {
   const { username, signOut } = useAuth()
-  const { theme } = useTheme()
   const {
     tasks,
     courses,
@@ -59,8 +68,17 @@ function AuthenticatedWorkspace() {
   const [activeTab, setActiveTab] = React.useState<NavTab>('dashboard')
   const [quickCaptureOpen, setQuickCaptureOpen] = React.useState(false)
 
+  const layoutMode = settings.layoutMode
   const pomodoro = usePomodoro()
   const todayKey = getTodayKey()
+
+  // Keep activeTab valid whenever user toggles between Clean Mode and Command Center
+  React.useEffect(() => {
+    const allowedTabs = getNavTabsForLayout(layoutMode).map((t) => t.id)
+    if (!allowedTabs.includes(activeTab)) {
+      setActiveTab('dashboard')
+    }
+  }, [layoutMode, activeTab])
 
   // Background check to auto-reset expired AI tool cooldowns
   React.useEffect(() => {
@@ -93,7 +111,7 @@ function AuthenticatedWorkspace() {
   // Global keyboard shortcuts:
   // - Ctrl+K: Quick Capture & Command Palette
   // - Alt+1..Alt+9: Quick Launch first 9 Work Zone links in new tab
-  // - 1..6: Switch main tabs (when not typing in inputs)
+  // - 1..6: Switch active layout's 6 main tabs
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -131,21 +149,28 @@ function AuthenticatedWorkspace() {
           target.isContentEditable)
       if (isEditing || e.ctrlKey || e.metaKey || e.altKey) return
 
-      if (e.key === '1') setActiveTab('dashboard')
-      else if (e.key === '2') setActiveTab('todo')
-      else if (e.key === '3') setActiveTab('pomodoro')
-      else if (e.key === '4') setActiveTab('study')
-      else if (e.key === '5') setActiveTab('ai')
-      else if (e.key === '6') setActiveTab('settings')
+      const tabs = getNavTabsForLayout(layoutMode)
+      const matched = tabs.find((t) => t.shortcut === e.key)
+      if (matched) {
+        setActiveTab(matched.id)
+      }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [pomodoro.state.focusMode, settings.workLinks])
+  }, [pomodoro.state.focusMode, settings.workLinks, layoutMode])
 
   const handleStartPomodoroForTask = (task: Task) => {
     void pomodoro.startForTask(task.id)
-    setActiveTab('pomodoro')
+    setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro')
+  }
+
+  const handleLayoutModeChange = (nextMode: LayoutMode) => {
+    void patchSettings({ layoutMode: nextMode })
+  }
+
+  const handleSelectTheme = (nextTheme: ThemeMode) => {
+    void patchSettings({ theme: nextTheme })
   }
 
   const miniTimer: MiniTimerInfo | undefined =
@@ -157,7 +182,8 @@ function AuthenticatedWorkspace() {
           remainingMs: pomodoro.displayRemainingMs,
           taskTitle: pomodoro.selectedTask?.title ?? null,
           onTogglePause: () => void pomodoro.toggleStartPause(),
-          onOpenPomodoro: () => setActiveTab('pomodoro'),
+          onOpenPomodoro: () =>
+            setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro'),
           onOpenFocusMode: () => void pomodoro.setFocusMode(true),
         }
       : undefined
@@ -165,9 +191,11 @@ function AuthenticatedWorkspace() {
   return (
     <AppShell
       activeTab={activeTab}
+      layoutMode={layoutMode}
       onTabChange={setActiveTab}
+      onLayoutModeChange={handleLayoutModeChange}
+      onSelectTheme={handleSelectTheme}
       onOpenQuickCapture={() => setQuickCaptureOpen(true)}
-      onToggleTheme={() => void patchSettings({ theme: theme === 'dark' ? 'light' : 'dark' })}
       onSignOut={() => void signOut()}
       username={username}
       todayCount={todayCount}
@@ -204,18 +232,28 @@ function AuthenticatedWorkspace() {
         </div>
       ) : (
         <React.Suspense fallback={<ViewFallback />}>
-          {activeTab === 'dashboard' && (
-            <CommandCenterView
-              tasks={tasks}
-              courses={courses}
-              sessions={sessions}
-              timeBlocks={timeBlocks}
-              scratchpadNotes={scratchpadNotes}
-              onNavigate={setActiveTab}
-              onOpenQuickCapture={() => setQuickCaptureOpen(true)}
-              onStartPomodoroForTask={handleStartPomodoroForTask}
-            />
-          )}
+          {activeTab === 'dashboard' &&
+            (layoutMode === 'clean' ? (
+              <CleanDashboardView
+                tasks={tasks}
+                courses={courses}
+                sessions={sessions}
+                timeBlocks={timeBlocks}
+                onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+                onStartPomodoroForTask={handleStartPomodoroForTask}
+              />
+            ) : (
+              <CommandCenterView
+                tasks={tasks}
+                courses={courses}
+                sessions={sessions}
+                timeBlocks={timeBlocks}
+                scratchpadNotes={scratchpadNotes}
+                onNavigate={setActiveTab}
+                onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+                onStartPomodoroForTask={handleStartPomodoroForTask}
+              />
+            ))}
 
           {activeTab === 'todo' && (
             <TodoView
@@ -242,6 +280,18 @@ function AuthenticatedWorkspace() {
             />
           )}
 
+          {activeTab === 'telemetry' && (
+            <TelemetryView sessions={sessions} tasks={tasks} courses={courses} />
+          )}
+
+          {activeTab === 'scratchpad' && (
+            <ScratchpadView
+              notes={scratchpadNotes}
+              pomodoroStatus={pomodoro.state.status}
+              pomodoroPhase={pomodoro.state.phase}
+            />
+          )}
+
           {activeTab === 'ai' && <AiWorkbenchView tools={aiTools} />}
 
           {activeTab === 'settings' && (
@@ -261,7 +311,10 @@ function AuthenticatedWorkspace() {
         open={quickCaptureOpen}
         onOpenChange={setQuickCaptureOpen}
         courses={courses}
-        onNavigate={setActiveTab}
+        onNavigate={(tab) => {
+          const allowed = getNavTabsForLayout(layoutMode).map((t) => t.id)
+          setActiveTab(allowed.includes(tab) ? tab : 'dashboard')
+        }}
         onOpenFocusMode={() => void pomodoro.setFocusMode(true)}
       />
 

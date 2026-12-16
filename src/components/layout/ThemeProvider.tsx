@@ -1,10 +1,46 @@
 import * as React from 'react'
-import type { ThemeMode } from '@/db/types'
+import { normalizeThemeMode, THEME_MODES, type ThemeMode } from '@/db/types'
+
+export interface ThemeOptionMeta {
+  id: ThemeMode
+  label: string
+  shortLabel: string
+  description: string
+  swatches: [string, string, string] // [bg, card, accent]
+  isDark: boolean
+}
+
+export const THEME_OPTIONS: ThemeOptionMeta[] = [
+  {
+    id: 'minimal-calm',
+    label: 'Minimal Calm',
+    shortLabel: 'Calm',
+    description: 'Nền sáng dịu #F8FAFC, thẻ trắng viền mảnh, thoáng mắt cho sử dụng hằng ngày.',
+    swatches: ['#F8FAFC', '#FFFFFF', '#3B82F6'],
+    isDark: false,
+  },
+  {
+    id: 'engineer-dark',
+    label: 'Engineer Dark',
+    shortLabel: 'Engineer',
+    description: 'Nền tối sâu #09090B sắc nét kiểu Command Center, nhấn mạnh font monospace.',
+    swatches: ['#09090B', '#111114', '#6366F1'],
+    isDark: true,
+  },
+  {
+    id: 'midnight-nord',
+    label: 'Midnight Nord',
+    shortLabel: 'Nord',
+    description: 'Nền xanh xám dịu #1E293B với điểm nhấn pastel mềm mắt, tương phản vừa phải.',
+    swatches: ['#1E293B', '#253347', '#93C5FD'],
+    isDark: true,
+  },
+]
 
 interface ThemeContextValue {
   theme: ThemeMode
   setTheme: (theme: ThemeMode) => void
-  toggleTheme: () => void
+  cycleTheme: () => ThemeMode
   syncThemeFromRemote: (theme: ThemeMode) => void
 }
 
@@ -12,20 +48,19 @@ const ThemeContext = React.createContext<ThemeContextValue | null>(null)
 
 function readInitialTheme(): ThemeMode {
   try {
-    const saved = localStorage.getItem('pph-theme')
-    if (saved === 'light') return 'light'
+    return normalizeThemeMode(localStorage.getItem('pph-theme'))
   } catch {
-    // Ignore storage access errors
+    return 'engineer-dark'
   }
-  return 'dark'
 }
 
-function applyThemeClass(theme: ThemeMode) {
+function applyThemeToDocument(theme: ThemeMode) {
   const root = document.documentElement
-  if (theme === 'dark') {
-    root.classList.add('dark')
-  } else {
+  root.dataset.theme = theme
+  if (theme === 'minimal-calm') {
     root.classList.remove('dark')
+  } else {
+    root.classList.add('dark')
   }
   try {
     localStorage.setItem('pph-theme', theme)
@@ -38,35 +73,37 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = React.useState<ThemeMode>(() => readInitialTheme())
 
   React.useEffect(() => {
-    applyThemeClass(theme)
+    applyThemeToDocument(theme)
   }, [theme])
 
   const setTheme = React.useCallback((next: ThemeMode) => {
-    setThemeState(next)
-    applyThemeClass(next)
+    const normalized = normalizeThemeMode(next)
+    setThemeState(normalized)
+    applyThemeToDocument(normalized)
   }, [])
 
-  const toggleTheme = React.useCallback(() => {
-    setThemeState((prev) => {
-      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark'
-      applyThemeClass(next)
-      return next
-    })
-  }, [])
+  const cycleTheme = React.useCallback((): ThemeMode => {
+    const idx = THEME_MODES.indexOf(theme)
+    const next = THEME_MODES[(idx + 1) % THEME_MODES.length] ?? 'engineer-dark'
+    setThemeState(next)
+    applyThemeToDocument(next)
+    return next
+  }, [theme])
 
   const syncThemeFromRemote = React.useCallback((remoteTheme: ThemeMode) => {
-    setThemeState(remoteTheme)
-    applyThemeClass(remoteTheme)
+    const normalized = normalizeThemeMode(remoteTheme)
+    setThemeState(normalized)
+    applyThemeToDocument(normalized)
   }, [])
 
   const value = React.useMemo(
     () => ({
       theme,
       setTheme,
-      toggleTheme,
+      cycleTheme,
       syncThemeFromRemote,
     }),
-    [theme, setTheme, toggleTheme, syncThemeFromRemote],
+    [theme, setTheme, cycleTheme, syncThemeFromRemote],
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

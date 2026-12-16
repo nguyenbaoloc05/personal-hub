@@ -5,8 +5,6 @@ import {
   EyeOff,
   KeyRound,
   LogIn,
-  Moon,
-  Sun,
   Terminal,
   UserPlus,
 } from 'lucide-react'
@@ -15,12 +13,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth, validatePassword, validateUsername } from './AuthContext'
-import { useTheme } from '@/components/layout/ThemeProvider'
+import { THEME_OPTIONS, useTheme } from '@/components/layout/ThemeProvider'
 import { cn } from '@/lib/utils'
 
 export function AuthView() {
   const { signIn, signUp, configured } = useAuth()
-  const { theme, toggleTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
 
   const [mode, setMode] = React.useState<'login' | 'register'>('login')
   const [username, setUsername] = React.useState('')
@@ -71,17 +69,36 @@ export function AuthView() {
 
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10 text-foreground">
-      {/* Top-right Theme Toggle */}
-      <div className="fixed right-4 top-4">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-sm"
-          onClick={() => void toggleTheme()}
-          aria-label={theme === 'dark' ? 'Chuyển sang Light mode' : 'Chuyển sang Dark mode'}
-        >
-          {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
-        </Button>
+      {/* Top-right 3-Theme Switcher */}
+      <div
+        data-testid="auth-theme-switcher"
+        role="group"
+        aria-label="Chọn giao diện"
+        className="fixed right-3 top-3 inline-flex items-center rounded-lg border border-border bg-card/90 p-0.5 shadow-xs backdrop-blur-sm sm:right-4 sm:top-4"
+      >
+        {THEME_OPTIONS.map((opt) => {
+          const active = theme === opt.id
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setTheme(opt.id)}
+              data-testid={`auth-theme-${opt.id}`}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium transition-all cursor-pointer',
+                active
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <span
+                className="size-2 rounded-full border border-current/30 shrink-0"
+                style={{ backgroundColor: opt.swatches[2] }}
+              />
+              <span>{opt.shortLabel}</span>
+            </button>
+          )
+        })}
       </div>
 
       <div className="w-full max-w-md space-y-5">

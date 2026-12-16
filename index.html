@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi" class="dark">
+<html lang="vi" class="dark" data-theme="engineer-dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,8 +7,15 @@
     <script>
       ;(function () {
         try {
-          var theme = localStorage.getItem('pph-theme')
-          if (theme === 'light') {
+          var raw = localStorage.getItem('pph-theme')
+          var theme =
+            raw === 'minimal-calm' || raw === 'light'
+              ? 'minimal-calm'
+              : raw === 'midnight-nord'
+                ? 'midnight-nord'
+                : 'engineer-dark'
+          document.documentElement.dataset.theme = theme
+          if (theme === 'minimal-calm') {
             document.documentElement.classList.remove('dark')
           } else {
             document.documentElement.classList.add('dark')

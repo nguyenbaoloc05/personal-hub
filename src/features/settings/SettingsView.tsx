@@ -1,17 +1,18 @@
 import * as React from 'react'
 import {
   Bell,
+  Columns2,
   Database,
   Download,
   Flame,
   HardDriveUpload,
   KeyRound,
   Keyboard,
+  LayoutGrid,
   LogOut,
-  Moon,
+  Palette,
   RefreshCw,
   ShieldCheck,
-  Sun,
   Trash2,
   Upload,
   User,
@@ -40,9 +41,10 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { useAuth, validatePassword } from '@/features/auth/AuthContext'
-import { useTheme } from '@/components/layout/ThemeProvider'
+import { THEME_OPTIONS, useTheme } from '@/components/layout/ThemeProvider'
 import { useData } from '@/store/DataContext'
 import { useToast } from '@/components/ui/toast'
+import { cn } from '@/lib/utils'
 import { parseAndValidateBackup, type ParsedBackup } from '@/db/backup'
 import { readLocalDexieSummary, type LocalDexieSummary } from '@/lib/supabaseRepository'
 import { playChime, unlockAudio } from '@/lib/sound'
@@ -363,34 +365,107 @@ export function SettingsView({
         </CardContent>
       </Card>
 
-      {/* Appearance, Audio & Daily Goal */}
+      {/* Appearance, Layout Mode, Audio & Daily Goal */}
       <Card>
         <CardHeader>
-          <CardTitle>Giao diện, Âm thanh &amp; Telemetry</CardTitle>
-          <CardDescription>Cài đặt được lưu đồng bộ theo tài khoản trên Supabase.</CardDescription>
+          <CardTitle>Giao diện, Bố cục &amp; Telemetry</CardTitle>
+          <CardDescription>
+            Tùy chỉnh Theme và chế độ hiển thị riêng cho tài khoản @{username ?? 'user'}, tự động
+            đồng bộ lên Supabase.
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              {theme === 'dark' ? (
-                <Moon className="size-4 text-muted-foreground" />
-              ) : (
-                <Sun className="size-4 text-amber-500" />
-              )}
-              <div>
-                <p className="text-sm font-medium">Chế độ tối (Dark mode)</p>
-                <p className="text-xs text-muted-foreground">
-                  Mặc định bật giao diện Engineer Command Center nền tối.
-                </p>
-              </div>
+        <CardContent className="space-y-5">
+          {/* 3-Theme Selector */}
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <Palette className="size-4 text-muted-foreground" />
+              <span>Theme giao diện</span>
             </div>
-            <Switch
-              checked={theme === 'dark'}
-              onCheckedChange={(checked) =>
-                void patchSettings({ theme: checked ? 'dark' : 'light' })
-              }
-              aria-label="Bật tắt Dark mode"
-            />
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {THEME_OPTIONS.map((opt) => {
+                const active = theme === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => void patchSettings({ theme: opt.id })}
+                    className={cn(
+                      'flex flex-col items-start gap-2 rounded-xl border p-3 text-left transition-all cursor-pointer',
+                      active
+                        ? 'border-primary bg-primary/8 ring-1 ring-primary/40'
+                        : 'border-border bg-background/60 hover:border-foreground/30',
+                    )}
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="text-xs font-semibold">{opt.label}</span>
+                      <div className="flex items-center gap-1">
+                        {opt.swatches.map((hex, i) => (
+                          <span
+                            key={i}
+                            className="size-3 rounded-full border border-foreground/20"
+                            style={{ backgroundColor: hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      {opt.description}
+                    </p>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* 2-Layout Mode Selector */}
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <LayoutGrid className="size-4 text-muted-foreground" />
+              <span>Chế độ bố cục Dashboard</span>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => void patchSettings({ layoutMode: 'clean' })}
+                className={cn(
+                  'flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer',
+                  settings.layoutMode === 'clean'
+                    ? 'border-primary bg-primary/8 ring-1 ring-primary/40'
+                    : 'border-border bg-background/60 hover:border-foreground/30',
+                )}
+              >
+                <Columns2 className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+                <div>
+                  <div className="text-xs font-semibold">Clean Mode</div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                    Chỉ hiển thị Now HUD + To-do List + Pomodoro thoáng mắt; Study, Telemetry, AI
+                    và Scratchpad tách thành các tab gọn gàng.
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void patchSettings({ layoutMode: 'command-center' })}
+                className={cn(
+                  'flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer',
+                  settings.layoutMode === 'command-center'
+                    ? 'border-primary bg-primary/8 ring-1 ring-primary/40'
+                    : 'border-border bg-background/60 hover:border-foreground/30',
+                )}
+              >
+                <LayoutGrid className="mt-0.5 size-4 shrink-0 text-sky-500" />
+                <div>
+                  <div className="text-xs font-semibold">Command Center</div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                    Hiển thị đầy đủ các panel (Now HUD, Quick Launch Dock, Pomodoro, Heatmap 12
+                    tuần, Tasks ưu tiên &amp; Scratchpad) trên cùng Dashboard.
+                  </p>
+                </div>
+              </button>
+            </div>
           </div>
 
           <Separator />

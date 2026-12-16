@@ -2,6 +2,8 @@ import {
   COURSE_COLORS,
   COURSE_TYPES,
   DEFAULT_SETTINGS,
+  normalizeLayoutMode,
+  normalizeThemeMode,
   TASK_CATEGORIES,
   TASK_PRIORITIES,
   type AiPromptDraft,
@@ -252,7 +254,8 @@ export function parseAndValidateBackup(jsonText: string): ParsedBackup {
   if (isObject(data.settings)) {
     settings = {
       ...DEFAULT_SETTINGS,
-      theme: data.settings.theme === 'light' ? 'light' : 'dark',
+      theme: normalizeThemeMode(data.settings.theme),
+      layoutMode: normalizeLayoutMode(data.settings.layoutMode),
       soundEnabled:
         typeof data.settings.soundEnabled === 'boolean'
           ? data.settings.soundEnabled

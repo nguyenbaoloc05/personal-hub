@@ -139,7 +139,8 @@ create index if not exists idx_ai_quotas_user_id on public.ai_quotas(user_id, cr
 -- ----------------------------------------------------------------------------
 create table if not exists public.user_settings (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  theme text not null default 'dark' check (theme in ('dark', 'light')),
+  theme text not null default 'engineer-dark' check (theme in ('minimal-calm', 'engineer-dark', 'midnight-nord', 'dark', 'light')),
+  layout_mode text not null default 'command-center' check (layout_mode in ('clean', 'command-center')),
   sound_enabled boolean not null default true,
   pomodoro_preset text not null default '25-5' check (pomodoro_preset in ('25-5', '50-10', 'custom')),
   focus_minutes integer not null default 25 check (focus_minutes >= 1 and focus_minutes <= 180),
@@ -350,3 +351,36 @@ as $$
 $$;
 
 grant execute on function public.is_username_taken(text) to anon, authenticated;
+
+-- ============================================================================
+-- Migration: Personalized Themes (3 presets) & Layout Mode (Clean / Command Center)
+-- Safe to run on existing databases that already executed the initial schema.
+-- ============================================================================
+
+alter table public.user_settings
+  add column if not exists layout_mode text not null default 'command-center';
+
+alter table public.user_settings
+  drop constraint if exists user_settings_theme_check;
+
+alter table public.user_settings
+  add constraint user_settings_theme_check
+  check (theme in ('minimal-calm', 'engineer-dark', 'midnight-nord', 'dark', 'light'));
+
+alter table public.user_settings
+  alter column theme set default 'engineer-dark';
+
+alter table public.user_settings
+  drop constraint if exists user_settings_layout_mode_check;
+
+alter table public.user_settings
+  add constraint user_settings_layout_mode_check
+  check (layout_mode in ('clean', 'command-center'));
+
+update public.user_settings
+  set theme = case
+    when theme = 'dark' then 'engineer-dark'
+    when theme = 'light' then 'minimal-calm'
+    else theme
+  end
+  where theme in ('dark', 'light');
