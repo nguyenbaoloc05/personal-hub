@@ -10,41 +10,41 @@ export const PRIORITY_META: Record<
   P1: {
     label: 'P1',
     description: 'Khẩn cấp',
-    badgeClass: 'border-rose-500/35 bg-rose-500/12 text-rose-600 dark:text-rose-400',
+    badgeClass: 'badge-prio-p1',
     rank: 1,
   },
   P2: {
     label: 'P2',
     description: 'Cao',
-    badgeClass: 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-400',
+    badgeClass: 'badge-prio-p2',
     rank: 2,
   },
   P3: {
     label: 'P3',
     description: 'Trung bình',
-    badgeClass: 'border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-400',
+    badgeClass: 'badge-prio-p3',
     rank: 3,
   },
   P4: {
     label: 'P4',
     description: 'Thấp',
-    badgeClass: 'border-border bg-muted/60 text-muted-foreground',
+    badgeClass: 'badge-prio-p4',
     rank: 4,
   },
 }
 
 export const CATEGORY_META: Record<TaskCategory, { badgeClass: string }> = {
   'Học tập': {
-    badgeClass: 'border-indigo-500/25 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300',
+    badgeClass: 'badge-cat-study',
   },
   'Đồ án': {
-    badgeClass: 'border-violet-500/25 bg-violet-500/10 text-violet-600 dark:text-violet-300',
+    badgeClass: 'badge-cat-project',
   },
   'Công việc': {
-    badgeClass: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    badgeClass: 'badge-cat-work',
   },
   'Cá nhân': {
-    badgeClass: 'border-zinc-500/25 bg-zinc-500/10 text-zinc-700 dark:text-zinc-300',
+    badgeClass: 'badge-cat-personal',
   },
 }
 

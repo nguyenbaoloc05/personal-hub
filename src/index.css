@@ -3,14 +3,16 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --color-background: var(--background);
+  --color-background: var(--bg-page);
   --color-foreground: var(--foreground);
-  --color-card: var(--card);
+  --color-sidebar: var(--bg-sidebar);
+  --color-card: var(--bg-card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
+  --color-primary: var(--accent-primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-accent-secondary: var(--accent-secondary);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -22,97 +24,262 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-brand: var(--brand);
-  --color-brand-foreground: var(--brand-foreground);
+  --color-brand: var(--accent-primary);
+  --color-brand-foreground: var(--primary-foreground);
+  --font-sans: var(--font-sans-stack);
+  --font-mono: var(--font-mono-stack);
+  --font-heading: var(--font-heading);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--radius-card);
+  --radius-card: var(--radius-card);
 }
 
-/* 1. Minimal Calm — Soft luminous canvas, crisp hairline slate borders, cobalt accent */
+:root {
+  --font-sans-stack: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono-stack: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-serif-stack: "Newsreader", Georgia, Cambria, "Times New Roman", serif;
+}
+
+/* ============================================================================
+   1. Engineer Dark — Obsidian #09090B, Sidebar #111114, Emerald + Cyan
+   ============================================================================ */
 :root,
-:root[data-theme="minimal-calm"] {
-  --radius: 0.5rem;
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #2563eb;
-  --primary-foreground: #ffffff;
-  --brand: #2563eb;
-  --brand-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #1e293b;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #eef2f7;
-  --accent-foreground: #0f172a;
-  --destructive: #dc2626;
-  --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --ring: #3b82f6;
-  --scrollbar-thumb: #cbd5e1;
-}
-
-/* 2. Engineer Dark — Linear/Vercel Obsidian canvas, hairline glass borders, emerald accent */
-.dark,
 :root[data-theme="engineer-dark"] {
+  --bg-page: #09090b;
+  --bg-sidebar: #111114;
+  --bg-card: #121216;
+  --accent-primary: #10b981;
+  --accent-secondary: #06b6d4;
+  --font-heading: var(--font-sans-stack);
+  --radius-card: 0.75rem;
   --radius: 0.5rem;
-  --background: #09090b;
+
+  --background: var(--bg-page);
   --foreground: #f4f4f5;
-  --card: #101013;
+  --card: var(--bg-card);
   --card-foreground: #fafafa;
-  --popover: #141418;
+  --popover: #16161b;
   --popover-foreground: #fafafa;
-  --primary: #10b981;
-  --primary-foreground: #052e16;
-  --brand: #10b981;
-  --brand-foreground: #052e16;
-  --secondary: #18181c;
+  --primary: var(--accent-primary);
+  --primary-foreground: #032217;
+  --brand: var(--accent-primary);
+  --brand-foreground: #032217;
+  --secondary: #19191f;
   --secondary-foreground: #e4e4e7;
-  --muted: #16161a;
-  --muted-foreground: #8a8a96;
-  --accent: #1d1d22;
+  --muted: #17171d;
+  --muted-foreground: #9898a6;
+  --accent: #1e1e26;
   --accent-foreground: #fafafa;
   --destructive: #ef4444;
   --destructive-foreground: #fafafa;
-  --border: rgba(255, 255, 255, 0.085);
-  --input: rgba(255, 255, 255, 0.12);
-  --ring: #10b981;
-  --scrollbar-thumb: #2e2e36;
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: var(--accent-primary);
+  --scrollbar-thumb: #2e2e38;
+  --glow-primary: rgba(16, 185, 129, 0.12);
+  --glow-secondary: rgba(6, 182, 212, 0.09);
 }
 
-/* 3. Midnight Nord — Calm slate-blue canvas, soft pastel sky accent, gentle contrast */
-:root[data-theme="midnight-nord"] {
+/* ============================================================================
+   2. Academic Paper — Cream #FAF7F2, Parchment #F3EFE6, Burgundy + Amber, Serif
+   ============================================================================ */
+:root[data-theme="academic-paper"] {
+  --bg-page: #faf7f2;
+  --bg-sidebar: #f3efe6;
+  --bg-card: #ffffff;
+  --accent-primary: #9f1239;
+  --accent-secondary: #b45309;
+  --font-heading: var(--font-serif-stack);
+  --radius-card: 0.75rem;
   --radius: 0.5rem;
-  --background: #1e293b;
-  --foreground: #e2e8f0;
-  --card: #243246;
-  --card-foreground: #f1f5f9;
-  --popover: #28374d;
-  --popover-foreground: #f1f5f9;
-  --primary: #7dd3fc;
-  --primary-foreground: #0f172a;
-  --brand: #7dd3fc;
-  --brand-foreground: #0f172a;
-  --secondary: #2c3c54;
-  --secondary-foreground: #e2e8f0;
-  --muted: #29384e;
-  --muted-foreground: #94a3b8;
-  --accent: #30425c;
-  --accent-foreground: #f8fafc;
-  --destructive: #fca5a5;
-  --destructive-foreground: #1e293b;
-  --border: rgba(148, 163, 184, 0.18);
-  --input: rgba(148, 163, 184, 0.24);
-  --ring: #7dd3fc;
-  --scrollbar-thumb: #475569;
+
+  --background: var(--bg-page);
+  --foreground: #292524;
+  --card: var(--bg-card);
+  --card-foreground: #292524;
+  --popover: #ffffff;
+  --popover-foreground: #292524;
+  --primary: var(--accent-primary);
+  --primary-foreground: #fffbfb;
+  --brand: var(--accent-primary);
+  --brand-foreground: #fffbfb;
+  --secondary: #f2ece1;
+  --secondary-foreground: #292524;
+  --muted: #efe9de;
+  --muted-foreground: #57534e;
+  --accent: #ebe3d5;
+  --accent-foreground: #1c1917;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e6ddd0;
+  --input: #d6cbb9;
+  --ring: var(--accent-primary);
+  --scrollbar-thumb: #d1c6b4;
+  --glow-primary: rgba(159, 18, 57, 0.075);
+  --glow-secondary: rgba(180, 83, 9, 0.075);
 }
 
+/* ============================================================================
+   3. Botanical Lab — Misty Sage #F3F7F4, Sidebar #E8F1EB, Forest + Teal
+   ============================================================================ */
+:root[data-theme="botanical-lab"] {
+  --bg-page: #f3f7f4;
+  --bg-sidebar: #e8f1eb;
+  --bg-card: #ffffff;
+  --accent-primary: #15803d;
+  --accent-secondary: #0d9488;
+  --font-heading: var(--font-sans-stack);
+  --radius-card: 0.75rem;
+  --radius: 0.5rem;
+
+  --background: var(--bg-page);
+  --foreground: #14281d;
+  --card: var(--bg-card);
+  --card-foreground: #14281d;
+  --popover: #ffffff;
+  --popover-foreground: #14281d;
+  --primary: var(--accent-primary);
+  --primary-foreground: #ffffff;
+  --brand: var(--accent-primary);
+  --brand-foreground: #ffffff;
+  --secondary: #e5efe9;
+  --secondary-foreground: #183023;
+  --muted: #e6efe9;
+  --muted-foreground: #466052;
+  --accent: #ddece2;
+  --accent-foreground: #14281d;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #d2e3d8;
+  --input: #bad3c3;
+  --ring: var(--accent-primary);
+  --scrollbar-thumb: #b4cebe;
+  --glow-primary: rgba(21, 128, 61, 0.08);
+  --glow-secondary: rgba(13, 148, 136, 0.08);
+}
+
+/* ============================================================================
+   4. Blossom Lavender — Soft Blush #FDF7FA, Sidebar #F8EEF5, Rose + Lavender, 2xl
+   ============================================================================ */
+:root[data-theme="blossom-lavender"] {
+  --bg-page: #fdf7fa;
+  --bg-sidebar: #f8eef5;
+  --bg-card: #ffffff;
+  --accent-primary: #db2777;
+  --accent-secondary: #8b5cf6;
+  --font-heading: var(--font-sans-stack);
+  --radius-card: 1rem;
+  --radius: 0.625rem;
+
+  --background: var(--bg-page);
+  --foreground: #2e1a2b;
+  --card: var(--bg-card);
+  --card-foreground: #2e1a2b;
+  --popover: #ffffff;
+  --popover-foreground: #2e1a2b;
+  --primary: var(--accent-primary);
+  --primary-foreground: #ffffff;
+  --brand: var(--accent-primary);
+  --brand-foreground: #ffffff;
+  --secondary: #f6e9f2;
+  --secondary-foreground: #3b2037;
+  --muted: #f5eaf2;
+  --muted-foreground: #6c4d66;
+  --accent: #f0dfeb;
+  --accent-foreground: #2e1a2b;
+  --destructive: #e11d48;
+  --destructive-foreground: #ffffff;
+  --border: #eedce8;
+  --input: #dfc3d6;
+  --ring: var(--accent-primary);
+  --scrollbar-thumb: #dfbed3;
+  --glow-primary: rgba(219, 39, 119, 0.085);
+  --glow-secondary: rgba(139, 92, 246, 0.09);
+}
+
+/* ============================================================================
+   5. Oceanic Pro — Crisp Cool #F4F7FB, Sidebar #E9F0F9, Cobalt + Sky
+   ============================================================================ */
+:root[data-theme="oceanic-pro"] {
+  --bg-page: #f4f7fb;
+  --bg-sidebar: #e9f0f9;
+  --bg-card: #ffffff;
+  --accent-primary: #2563eb;
+  --accent-secondary: #0ea5e9;
+  --font-heading: var(--font-sans-stack);
+  --radius-card: 0.75rem;
+  --radius: 0.5rem;
+
+  --background: var(--bg-page);
+  --foreground: #0f172a;
+  --card: var(--bg-card);
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: var(--accent-primary);
+  --primary-foreground: #ffffff;
+  --brand: var(--accent-primary);
+  --brand-foreground: #ffffff;
+  --secondary: #e7effa;
+  --secondary-foreground: #1e293b;
+  --muted: #ebf1f8;
+  --muted-foreground: #475569;
+  --accent: #e1ebf7;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #d9e4f2;
+  --input: #c3d4ea;
+  --ring: var(--accent-primary);
+  --scrollbar-thumb: #bccde2;
+  --glow-primary: rgba(37, 99, 235, 0.08);
+  --glow-secondary: rgba(14, 165, 233, 0.085);
+}
+
+/* ============================================================================
+   6. Midnight Glow — Deep Indigo #0F1021, Sidebar #161830, Card #1B1E3B, Violet + Coral
+   ============================================================================ */
+:root[data-theme="midnight-glow"] {
+  --bg-page: #0f1021;
+  --bg-sidebar: #161830;
+  --bg-card: #1b1e3b;
+  --accent-primary: #a855f7;
+  --accent-secondary: #f43f5e;
+  --font-heading: var(--font-sans-stack);
+  --radius-card: 0.75rem;
+  --radius: 0.5rem;
+
+  --background: var(--bg-page);
+  --foreground: #f1f1fa;
+  --card: var(--bg-card);
+  --card-foreground: #f8f8ff;
+  --popover: #202447;
+  --popover-foreground: #f8f8ff;
+  --primary: var(--accent-primary);
+  --primary-foreground: #0b0516;
+  --brand: var(--accent-primary);
+  --brand-foreground: #0b0516;
+  --secondary: #24284e;
+  --secondary-foreground: #e5e7fb;
+  --muted: #22264a;
+  --muted-foreground: #a6abd0;
+  --accent: #2a2f5a;
+  --accent-foreground: #ffffff;
+  --destructive: #fb7185;
+  --destructive-foreground: #1f0a12;
+  --border: rgba(167, 173, 224, 0.16);
+  --input: rgba(167, 173, 224, 0.24);
+  --ring: var(--accent-primary);
+  --scrollbar-thumb: #3c4276;
+  --glow-primary: rgba(168, 85, 247, 0.17);
+  --glow-secondary: rgba(244, 63, 94, 0.13);
+}
+
+/* ============================================================================
+   Base Layer & Theme Typography
+   ============================================================================ */
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -129,21 +296,138 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  h1,
+  h2,
+  h3,
+  .font-heading {
+    font-family: var(--font-heading);
+  }
+
   .dark input[type="date"],
   .dark input[type="time"] {
     color-scheme: dark;
   }
 }
 
-:root[data-theme="minimal-calm"] body {
-  letter-spacing: -0.005em;
+:root[data-theme="academic-paper"] h1,
+:root[data-theme="academic-paper"] h2,
+:root[data-theme="academic-paper"] h3,
+:root[data-theme="academic-paper"] .font-heading {
+  letter-spacing: -0.012em;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle Linear/Vercel modal & skeleton motion */
+/* ============================================================================
+   Atmospheric Top Radial Glow (Subtle Multi-Accent Depth)
+   ============================================================================ */
+.theme-ambient-glow {
+  background-image:
+    radial-gradient(ellipse 65% 45% at 18% -10%, var(--glow-primary), transparent 68%),
+    radial-gradient(ellipse 55% 42% at 86% -8%, var(--glow-secondary), transparent 65%);
+}
+
+/* Dual-accent gradient bar utility */
+.bg-accent-gradient {
+  background-image: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+}
+
+/* ============================================================================
+   Soft-Saturation Adaptive Category & Priority Badges (Light & Dark Safe)
+   ============================================================================ */
+.badge-prio-p1 {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+  color: #be123c;
+}
+.dark .badge-prio-p1 {
+  background-color: rgba(251, 113, 133, 0.15);
+  border-color: rgba(251, 113, 133, 0.34);
+  color: #fda4af;
+}
+
+.badge-prio-p2 {
+  background-color: #fff7ed;
+  border-color: #fed7aa;
+  color: #c2410c;
+}
+.dark .badge-prio-p2 {
+  background-color: rgba(251, 146, 60, 0.15);
+  border-color: rgba(251, 146, 60, 0.34);
+  color: #fdba74;
+}
+
+.badge-prio-p3 {
+  background-color: #f0f9ff;
+  border-color: #bae6fd;
+  color: #0369a1;
+}
+.dark .badge-prio-p3 {
+  background-color: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.3);
+  color: #7dd3fc;
+}
+
+.badge-prio-p4 {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+.dark .badge-prio-p4 {
+  background-color: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+}
+
+.badge-cat-study {
+  background-color: #eef2ff;
+  border-color: #c7d2fe;
+  color: #3730a3;
+}
+.dark .badge-cat-study {
+  background-color: rgba(129, 140, 248, 0.14);
+  border-color: rgba(129, 140, 248, 0.3);
+  color: #c7d2fe;
+}
+
+.badge-cat-project {
+  background-color: #f5f3ff;
+  border-color: #ddd6fe;
+  color: #6d28d9;
+}
+.dark .badge-cat-project {
+  background-color: rgba(192, 132, 252, 0.14);
+  border-color: rgba(192, 132, 252, 0.3);
+  color: #e9d5ff;
+}
+
+.badge-cat-work {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+.dark .badge-cat-work {
+  background-color: rgba(52, 211, 153, 0.14);
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #a7f3d0;
+}
+
+.badge-cat-personal {
+  background-color: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+.dark .badge-cat-personal {
+  background-color: rgba(251, 191, 36, 0.13);
+  border-color: rgba(251, 191, 36, 0.28);
+  color: #fde68a;
+}
+
+/* ============================================================================
+   Subtle Modal & Popover Motion
+   ============================================================================ */
 @keyframes overlay-fade-in {
   from {
     opacity: 0;
@@ -164,12 +448,27 @@
   }
 }
 
+@keyframes popover-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .animate-overlay-in {
   animation: overlay-fade-in 150ms ease-out;
 }
 
 .animate-modal-in {
   animation: modal-pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-popover-in {
+  animation: popover-pop-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Theme-aware thin scrollbars */

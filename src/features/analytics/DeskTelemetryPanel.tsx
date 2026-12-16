@@ -100,7 +100,7 @@ export function DeskTelemetryPanel({
 
             <div className="text-right font-mono text-[11px] text-muted-foreground tabular-nums">
               <div className="inline-flex items-center gap-1">
-                <Trophy className="size-3 text-amber-500" />
+                <Trophy className="size-3 text-[var(--accent-secondary)]" />
                 Best {telemetry.bestStreak}d
               </div>
               <div className="text-[10px] text-muted-foreground/75">
@@ -129,7 +129,7 @@ export function DeskTelemetryPanel({
             <Progress
               value={telemetry.todayProgressPct}
               className="h-1.5"
-              indicatorClassName="bg-primary"
+              indicatorClassName="bg-accent-gradient"
             />
 
             <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">

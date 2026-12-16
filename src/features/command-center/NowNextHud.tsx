@@ -183,7 +183,7 @@ export function NowNextHud({
                 <Progress
                   value={currentProgressPct}
                   className="h-1.5"
-                  indicatorClassName="bg-primary"
+                  indicatorClassName="bg-accent-gradient"
                 />
                 <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
                   <span className="text-primary font-medium">
@@ -215,7 +215,7 @@ export function NowNextHud({
         {/* 3. NEXT UP */}
         <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-sky-600 dark:text-sky-400">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--accent-secondary)]">
               <ArrowRight className="size-3" />
               NEXT UP
             </span>
@@ -249,7 +249,7 @@ export function NowNextHud({
                 </Badge>
               </div>
               <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-muted-foreground">
-                <span className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400">
+                <span className="inline-flex items-center gap-1 text-[var(--accent-secondary)]">
                   <CalendarClock className="size-3" />
                   Bắt đầu sau {formatMinutesCountdown(minutesUntilNext)}
                 </span>

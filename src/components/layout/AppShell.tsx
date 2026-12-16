@@ -20,7 +20,8 @@ import {
   Timer,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { THEME_OPTIONS, useTheme } from './ThemeProvider'
+import { useTheme } from './ThemeProvider'
+import { ThemePickerPopover } from './ThemePicker'
 import { UserAvatar } from '@/features/auth/UserAvatar'
 import type { LayoutMode, NavTab, ThemeMode } from '@/db/types'
 import { formatClock } from '@/lib/date'
@@ -125,25 +126,24 @@ export function AppShell({
 
   const navItems = getNavTabsForLayout(layoutMode)
   const activeNavItem = navItems.find((i) => i.id === activeTab) ?? navItems[0]
-  const activeThemeMeta = THEME_OPTIONS.find((t) => t.id === theme) ?? THEME_OPTIONS[1]
-
-  const cycleThemeClick = () => {
-    const idx = THEME_OPTIONS.findIndex((t) => t.id === theme)
-    const next = THEME_OPTIONS[(idx + 1) % THEME_OPTIONS.length] ?? THEME_OPTIONS[0]
-    onSelectTheme(next.id)
-  }
 
   const hideMiniTimer =
     activeTab === 'pomodoro' || (layoutMode === 'clean' && activeTab === 'dashboard')
 
   return (
-    <div className="min-h-dvh bg-background text-foreground flex flex-col md:flex-row">
+    <div className="relative min-h-dvh bg-background text-foreground flex flex-col md:flex-row">
+      {/* Subtle Dual-Accent Atmospheric Radial Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[360px] theme-ambient-glow"
+      />
+
       {/* Collapsible Left Sidebar (220px expanded <-> 64px collapsed) */}
       <aside
         data-testid="desktop-sidebar"
         data-collapsed={collapsed ? 'true' : 'false'}
         className={cn(
-          'hidden md:flex md:flex-col md:fixed md:inset-y-0 z-30 border-r border-border bg-card/70 backdrop-blur-md transition-[width] duration-200 ease-out',
+          'hidden md:flex md:flex-col md:fixed md:inset-y-0 z-30 border-r border-border bg-sidebar transition-[width,background-color] duration-200 ease-out',
           collapsed ? 'md:w-[64px]' : 'md:w-[220px]',
         )}
       >
@@ -168,7 +168,9 @@ export function AppShell({
                 )}
               </div>
               <div className="min-w-0 leading-tight">
-                <div className="truncate text-sm font-semibold tracking-tight">Personal Hub</div>
+                <div className="font-heading truncate text-sm font-semibold tracking-tight">
+                  Personal Hub
+                </div>
                 <div className="truncate font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                   {layoutMode === 'clean' ? 'Clean' : 'Command'}
                 </div>
@@ -399,29 +401,24 @@ export function AppShell({
                   <LayoutGrid className="size-4 text-primary" />
                 )}
               </Button>
-              <button
-                type="button"
-                onClick={cycleThemeClick}
-                title={`Theme: ${activeThemeMeta.label} (bấm để đổi)`}
-                aria-label="Đổi Theme"
-                className="flex size-8 items-center justify-center rounded-lg hover:bg-accent transition-colors cursor-pointer"
-              >
-                <span
-                  className="size-3.5 rounded-full border border-foreground/25"
-                  style={{ backgroundColor: activeThemeMeta.swatches[2] }}
-                />
-              </button>
+              <ThemePickerPopover
+                value={theme}
+                onSelect={onSelectTheme}
+                align="sidebar-up"
+                variant="sidebar-collapsed"
+                testId="sidebar-collapsed-theme-picker"
+              />
             </>
           ) : (
             <>
-              <div className="grid grid-cols-2 rounded-lg bg-muted/70 p-0.5">
+              <div className="grid grid-cols-2 rounded-lg bg-background/55 border border-border/60 p-0.5">
                 <button
                   type="button"
                   onClick={() => onLayoutModeChange('clean')}
                   className={cn(
                     'rounded-md py-1 text-[11px] font-medium transition-all cursor-pointer',
                     layoutMode === 'clean'
-                      ? 'bg-background text-foreground shadow-xs'
+                      ? 'bg-card text-foreground shadow-xs'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -433,7 +430,7 @@ export function AppShell({
                   className={cn(
                     'rounded-md py-1 text-[11px] font-medium transition-all cursor-pointer',
                     layoutMode === 'command-center'
-                      ? 'bg-background text-foreground shadow-xs'
+                      ? 'bg-card text-foreground shadow-xs'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
@@ -441,31 +438,13 @@ export function AppShell({
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted/70 p-0.5">
-                {THEME_OPTIONS.map((opt) => {
-                  const active = theme === opt.id
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => onSelectTheme(opt.id)}
-                      title={opt.label}
-                      className={cn(
-                        'inline-flex items-center justify-center gap-1 rounded-md py-1 text-[10px] font-medium transition-all cursor-pointer',
-                        active
-                          ? 'bg-background text-foreground shadow-xs'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      <span
-                        className="size-2 rounded-full border border-foreground/20 shrink-0"
-                        style={{ backgroundColor: opt.swatches[2] }}
-                      />
-                      <span>{opt.shortLabel}</span>
-                    </button>
-                  )
-                })}
-              </div>
+              <ThemePickerPopover
+                value={theme}
+                onSelect={onSelectTheme}
+                align="sidebar-up"
+                variant="sidebar"
+                testId="sidebar-theme-picker"
+              />
             </>
           )}
         </div>
@@ -513,7 +492,7 @@ export function AppShell({
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-2 border-b border-border bg-background/85 px-3.5 backdrop-blur-md md:hidden">
+      <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-2 border-b border-border bg-sidebar/90 px-3.5 backdrop-blur-md md:hidden">
         <button
           type="button"
           onClick={() => onTabChange('dashboard')}
@@ -554,19 +533,13 @@ export function AppShell({
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={cycleThemeClick}
-            data-testid="mobile-theme-toggle"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card/80 px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
-            aria-label={`Đổi giao diện (hiện tại: ${activeThemeMeta.label})`}
-          >
-            <span
-              className="size-2.5 rounded-full border border-foreground/25 shrink-0"
-              style={{ backgroundColor: activeThemeMeta.swatches[2] }}
-            />
-            <span className="font-mono text-[10px]">{activeThemeMeta.shortLabel}</span>
-          </button>
+          <ThemePickerPopover
+            value={theme}
+            onSelect={onSelectTheme}
+            align="right"
+            variant="mobile"
+            testId="mobile-theme-toggle"
+          />
 
           <Button
             variant="ghost"
@@ -592,14 +565,14 @@ export function AppShell({
       {/* Main Column */}
       <div
         className={cn(
-          'flex-1 min-w-0 flex flex-col transition-[padding] duration-200 ease-out',
+          'relative z-10 flex-1 min-w-0 flex flex-col transition-[padding] duration-200 ease-out',
           collapsed ? 'md:pl-[64px]' : 'md:pl-[220px]',
         )}
       >
         {/* Minimal Linear-Style Desktop Top Header */}
-        <header className="hidden md:flex sticky top-0 z-20 h-13 items-center justify-between gap-4 border-b border-border/70 bg-background/80 px-6 lg:px-8 backdrop-blur-md">
+        <header className="hidden md:flex sticky top-0 z-20 h-13 items-center justify-between gap-4 border-b border-border/70 bg-background/75 px-6 lg:px-8 backdrop-blur-md">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="truncate text-sm font-semibold tracking-tight">
+            <span className="font-heading truncate text-sm font-semibold tracking-tight">
               {activeNavItem?.label ?? 'Personal Hub'}
             </span>
             <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/80">
@@ -622,7 +595,7 @@ export function AppShell({
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer',
                   layoutMode === 'clean'
-                    ? 'bg-background text-foreground shadow-xs'
+                    ? 'bg-card text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -636,7 +609,7 @@ export function AppShell({
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer',
                   layoutMode === 'command-center'
-                    ? 'bg-background text-foreground shadow-xs'
+                    ? 'bg-card text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -645,38 +618,14 @@ export function AppShell({
               </button>
             </div>
 
-            {/* Compact 3-Theme Switcher */}
-            <div
-              data-testid="theme-switcher"
-              role="group"
-              aria-label="Chọn giao diện"
-              className="inline-flex items-center rounded-lg border border-border bg-muted/50 p-0.5"
-            >
-              {THEME_OPTIONS.map((opt) => {
-                const active = theme === opt.id
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onSelectTheme(opt.id)}
-                    data-testid={`theme-btn-${opt.id}`}
-                    title={opt.label}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-all cursor-pointer',
-                      active
-                        ? 'bg-background text-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    <span
-                      className="size-2.5 rounded-full border border-foreground/25 shrink-0"
-                      style={{ backgroundColor: opt.swatches[2] }}
-                    />
-                    <span className="hidden lg:inline">{opt.shortLabel}</span>
-                  </button>
-                )
-              })}
-            </div>
+            {/* Visual 6-Theme Picker Popover */}
+            <ThemePickerPopover
+              value={theme}
+              onSelect={onSelectTheme}
+              align="right"
+              variant="header"
+              testId="theme-switcher"
+            />
 
             {/* Header User Avatar + Username */}
             <button

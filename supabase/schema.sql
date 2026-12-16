@@ -140,7 +140,14 @@ create index if not exists idx_ai_quotas_user_id on public.ai_quotas(user_id, cr
 -- ----------------------------------------------------------------------------
 create table if not exists public.user_settings (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  theme text not null default 'engineer-dark' check (theme in ('minimal-calm', 'engineer-dark', 'midnight-nord', 'dark', 'light')),
+  theme text not null default 'engineer-dark' check (theme in (
+    'engineer-dark',
+    'academic-paper',
+    'botanical-lab',
+    'blossom-lavender',
+    'oceanic-pro',
+    'midnight-glow'
+  )),
   layout_mode text not null default 'command-center' check (layout_mode in ('clean', 'command-center')),
   sound_enabled boolean not null default true,
   pomodoro_preset text not null default '25-5' check (pomodoro_preset in ('25-5', '50-10', 'custom')),
@@ -354,22 +361,12 @@ $$;
 grant execute on function public.is_username_taken(text) to anon, authenticated;
 
 -- ============================================================================
--- Migration: Personalized Themes (3 presets) & Layout Mode (Clean / Command Center)
+-- Migration: Layout Mode (Clean / Command Center)
 -- Safe to run on existing databases that already executed the initial schema.
 -- ============================================================================
 
 alter table public.user_settings
   add column if not exists layout_mode text not null default 'command-center';
-
-alter table public.user_settings
-  drop constraint if exists user_settings_theme_check;
-
-alter table public.user_settings
-  add constraint user_settings_theme_check
-  check (theme in ('minimal-calm', 'engineer-dark', 'midnight-nord', 'dark', 'light'));
-
-alter table public.user_settings
-  alter column theme set default 'engineer-dark';
 
 alter table public.user_settings
   drop constraint if exists user_settings_layout_mode_check;
@@ -378,17 +375,39 @@ alter table public.user_settings
   add constraint user_settings_layout_mode_check
   check (layout_mode in ('clean', 'command-center'));
 
-update public.user_settings
-  set theme = case
-    when theme = 'dark' then 'engineer-dark'
-    when theme = 'light' then 'minimal-calm'
-    else theme
-  end
-  where theme in ('dark', 'light');
-
 -- ============================================================================
 -- Migration: Custom Avatar URL per user profile
 -- ============================================================================
 
 alter table public.profiles
   add column if not exists avatar_url text;
+
+-- ============================================================================
+-- Migration: Upgrade Theme System to 6 Multi-Accent Themes
+-- ============================================================================
+
+alter table public.user_settings
+  drop constraint if exists user_settings_theme_check;
+
+update public.user_settings
+  set theme = case
+    when theme in ('minimal-calm', 'light') then 'oceanic-pro'
+    when theme = 'midnight-nord' then 'midnight-glow'
+    when theme = 'dark' then 'engineer-dark'
+    else theme
+  end
+  where theme in ('minimal-calm', 'midnight-nord', 'light', 'dark');
+
+alter table public.user_settings
+  add constraint user_settings_theme_check
+  check (theme in (
+    'engineer-dark',
+    'academic-paper',
+    'botanical-lab',
+    'blossom-lavender',
+    'oceanic-pro',
+    'midnight-glow'
+  ));
+
+alter table public.user_settings
+  alter column theme set default 'engineer-dark';

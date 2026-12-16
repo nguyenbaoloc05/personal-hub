@@ -59,7 +59,7 @@ export function TaskItem({
       className={cn(
         'group rounded-xl border bg-card p-3.5 transition-colors',
         isActivePomodoroTask
-          ? 'border-emerald-500/45 bg-emerald-500/[0.04]'
+          ? 'border-primary/45 bg-primary/[0.05]'
           : 'border-border hover:border-border/80 hover:bg-accent/20',
         task.completed && 'opacity-70',
       )}

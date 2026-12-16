@@ -61,7 +61,7 @@ export function FocusModeOverlay() {
             'px-2.5 py-1 font-mono text-[11px]',
             state.phase === 'focus'
               ? 'border-primary/35 bg-primary/10 text-primary'
-              : 'border-sky-500/35 bg-sky-500/10 text-sky-400',
+              : 'border-[color-mix(in_srgb,var(--accent-secondary)_40%,transparent)] bg-[color-mix(in_srgb,var(--accent-secondary)_12%,transparent)] text-[var(--accent-secondary)]',
           )}
         >
           Focus Mode • {state.phase === 'focus' ? 'Tập trung' : 'Nghỉ giải lao'}

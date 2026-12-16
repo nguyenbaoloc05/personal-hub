@@ -256,7 +256,7 @@ export function CleanDashboardView({
         <Card className="lg:col-span-5 lg:sticky lg:top-20">
           <CardHeader className="pb-3 flex-row items-center justify-between gap-2 space-y-0">
             <CardTitle className="text-sm flex items-center gap-2">
-              <Timer className="size-4 text-emerald-500" />
+              <Timer className="size-4 text-primary" />
               Pomodoro Focus
             </CardTitle>
             <div className="flex items-center gap-1">

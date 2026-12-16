@@ -13,7 +13,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth, validatePassword, validateUsername } from './AuthContext'
-import { THEME_OPTIONS, useTheme } from '@/components/layout/ThemeProvider'
+import { useTheme } from '@/components/layout/ThemeProvider'
+import { ThemePickerPopover } from '@/components/layout/ThemePicker'
 import { cn } from '@/lib/utils'
 
 export function AuthView() {
@@ -68,49 +69,41 @@ export function AuthView() {
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-10 text-foreground">
-      {/* Top-right 3-Theme Switcher */}
+    <div className="relative flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-14 text-foreground">
+      {/* Subtle Dual-Accent Atmospheric Radial Glow */}
       <div
-        data-testid="auth-theme-switcher"
-        role="group"
-        aria-label="Chọn giao diện"
-        className="fixed right-3 top-3 inline-flex items-center rounded-lg border border-border bg-card/90 p-0.5 shadow-xs backdrop-blur-sm sm:right-4 sm:top-4"
-      >
-        {THEME_OPTIONS.map((opt) => {
-          const active = theme === opt.id
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setTheme(opt.id)}
-              data-testid={`auth-theme-${opt.id}`}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium transition-all cursor-pointer',
-                active
-                  ? 'bg-primary text-primary-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <span
-                className="size-2 rounded-full border border-current/30 shrink-0"
-                style={{ backgroundColor: opt.swatches[2] }}
-              />
-              <span>{opt.shortLabel}</span>
-            </button>
-          )
-        })}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[380px] theme-ambient-glow"
+      />
+
+      {/* Top-right Visual 6-Theme Picker */}
+      <div className="fixed right-3 top-3 z-40 sm:right-4 sm:top-4">
+        <ThemePickerPopover
+          value={theme}
+          onSelect={setTheme}
+          align="right"
+          variant="auth"
+          testId="auth-theme-switcher"
+        />
       </div>
 
-      <div className="w-full max-w-md space-y-5">
+      <div className="relative z-10 w-full max-w-md space-y-5">
         {/* Engineer Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="flex size-11 items-center justify-center rounded-xl border border-border bg-primary text-primary-foreground shadow-sm">
+          <div className="relative flex size-11 items-center justify-center rounded-xl border border-border bg-primary text-primary-foreground shadow-sm">
             <Terminal className="size-5" />
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-background"
+              style={{ backgroundColor: 'var(--accent-secondary)' }}
+            />
           </div>
           <div className="mt-3 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
             PERSONAL PRODUCTIVITY HUB // MULTI-USER
           </div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Engineer Command Center</h1>
+          <h1 className="font-heading mt-1 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">
+            Engineer Command Center
+          </h1>
           <p className="mt-1 text-xs text-muted-foreground">
             Đồng bộ thời gian thực qua Supabase PostgreSQL &amp; RLS theo từng tài khoản.
           </p>

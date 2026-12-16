@@ -14,8 +14,17 @@ export type ProgressMode = 'auto' | 'manual'
 export type PomodoroPreset = '25-5' | '50-10' | 'custom'
 export type PomodoroPhase = 'focus' | 'break'
 export type PomodoroStatus = 'idle' | 'running' | 'paused'
-export const THEME_MODES = ['minimal-calm', 'engineer-dark', 'midnight-nord'] as const
+export const THEME_MODES = [
+  'engineer-dark',
+  'academic-paper',
+  'botanical-lab',
+  'blossom-lavender',
+  'oceanic-pro',
+  'midnight-glow',
+] as const
 export type ThemeMode = (typeof THEME_MODES)[number]
+
+export const DARK_THEMES: ReadonlySet<ThemeMode> = new Set(['engineer-dark', 'midnight-glow'])
 
 export type LayoutMode = 'clean' | 'command-center'
 
@@ -31,8 +40,12 @@ export type NavTab =
 export type AiToolStatus = 'ready' | 'low' | 'cooldown'
 
 export function normalizeThemeMode(raw: unknown): ThemeMode {
-  if (raw === 'minimal-calm' || raw === 'light') return 'minimal-calm'
-  if (raw === 'midnight-nord') return 'midnight-nord'
+  if (raw === 'engineer-dark' || raw === 'dark') return 'engineer-dark'
+  if (raw === 'academic-paper') return 'academic-paper'
+  if (raw === 'botanical-lab') return 'botanical-lab'
+  if (raw === 'blossom-lavender') return 'blossom-lavender'
+  if (raw === 'oceanic-pro' || raw === 'minimal-calm' || raw === 'light') return 'oceanic-pro'
+  if (raw === 'midnight-glow' || raw === 'midnight-nord') return 'midnight-glow'
   return 'engineer-dark'
 }
 

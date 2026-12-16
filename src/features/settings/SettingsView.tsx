@@ -44,7 +44,8 @@ import {
 import { useAuth, validatePassword } from '@/features/auth/AuthContext'
 import { UserAvatar } from '@/features/auth/UserAvatar'
 import { AvatarPickerDialog } from '@/features/auth/AvatarPickerDialog'
-import { THEME_OPTIONS, useTheme } from '@/components/layout/ThemeProvider'
+import { useTheme } from '@/components/layout/ThemeProvider'
+import { ThemePickerGrid } from '@/components/layout/ThemePicker'
 import { useData } from '@/store/DataContext'
 import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
@@ -409,46 +410,23 @@ export function SettingsView({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          {/* 3-Theme Selector */}
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-2 text-sm font-medium">
-              <Palette className="size-4 text-muted-foreground" />
-              <span>Theme giao diện</span>
+          {/* Visual 6-Theme Selector */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <Palette className="size-4 text-primary" />
+                <span>Theme giao diện (6 chủ đề)</span>
+              </div>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Live Preview
+              </span>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {THEME_OPTIONS.map((opt) => {
-                const active = theme === opt.id
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => void patchSettings({ theme: opt.id })}
-                    className={cn(
-                      'flex flex-col items-start gap-2 rounded-xl border p-3 text-left transition-all cursor-pointer',
-                      active
-                        ? 'border-primary bg-primary/8 ring-1 ring-primary/40'
-                        : 'border-border bg-background/60 hover:border-foreground/30',
-                    )}
-                  >
-                    <div className="flex w-full items-center justify-between gap-2">
-                      <span className="text-xs font-semibold">{opt.label}</span>
-                      <div className="flex items-center gap-1">
-                        {opt.swatches.map((hex, i) => (
-                          <span
-                            key={i}
-                            className="size-3 rounded-full border border-foreground/20"
-                            style={{ backgroundColor: hex }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    <p className="text-[11px] leading-relaxed text-muted-foreground">
-                      {opt.description}
-                    </p>
-                  </button>
-                )
-              })}
-            </div>
+            <ThemePickerGrid
+              value={theme}
+              onSelect={(nextTheme) => void patchSettings({ theme: nextTheme })}
+              columns={3}
+              testIdPrefix="settings-theme"
+            />
           </div>
 
           <Separator />
@@ -470,7 +448,7 @@ export function SettingsView({
                     : 'border-border bg-background/60 hover:border-foreground/30',
                 )}
               >
-                <Columns2 className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+                <Columns2 className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div>
                   <div className="text-xs font-semibold">Clean Mode</div>
                   <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
@@ -490,7 +468,7 @@ export function SettingsView({
                     : 'border-border bg-background/60 hover:border-foreground/30',
                 )}
               >
-                <LayoutGrid className="mt-0.5 size-4 shrink-0 text-sky-500" />
+                <LayoutGrid className="mt-0.5 size-4 shrink-0 text-[var(--accent-secondary)]" />
                 <div>
                   <div className="text-xs font-semibold">Command Center</div>
                   <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">

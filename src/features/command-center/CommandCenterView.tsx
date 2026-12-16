@@ -112,7 +112,7 @@ export function CommandCenterView({
                     isFocusLocked
                       ? 'bg-primary/15 text-primary'
                       : pomodoro.state.phase === 'break'
-                        ? 'bg-sky-500/15 text-sky-400'
+                        ? 'bg-[color-mix(in_srgb,var(--accent-secondary)_16%,transparent)] text-[var(--accent-secondary)]'
                         : 'bg-muted/70 text-muted-foreground',
                   )}
                 >
@@ -129,7 +129,7 @@ export function CommandCenterView({
                         'font-mono text-[10px] uppercase',
                         pomodoro.state.phase === 'focus'
                           ? 'border-primary/35 text-primary'
-                          : 'border-sky-500/35 text-sky-400',
+                          : 'border-[color-mix(in_srgb,var(--accent-secondary)_40%,transparent)] text-[var(--accent-secondary)]',
                       )}
                     >
                       {pomodoro.state.phase === 'focus' ? 'Focus' : 'Break'} •{' '}

@@ -1,38 +1,87 @@
 import * as React from 'react'
-import { normalizeThemeMode, THEME_MODES, type ThemeMode } from '@/db/types'
+import { DARK_THEMES, normalizeThemeMode, THEME_MODES, type ThemeMode } from '@/db/types'
 
 export interface ThemeOptionMeta {
   id: ThemeMode
   label: string
   shortLabel: string
   description: string
-  swatches: [string, string, string] // [bg, card, accent]
+  vibeTag: string
+  swatches: [string, string, string] // [bg-page, accent-primary, accent-secondary]
+  sidebarHex: string
+  cardHex: string
   isDark: boolean
+  isSerifHeading?: boolean
+  isSoftRadius?: boolean
 }
 
 export const THEME_OPTIONS: ThemeOptionMeta[] = [
   {
-    id: 'minimal-calm',
-    label: 'Minimal Calm',
-    shortLabel: 'Calm',
-    description: 'Nền sáng dịu #F8FAFC, thẻ trắng viền mảnh, điểm nhấn xanh cobalt thoáng mắt.',
-    swatches: ['#F8FAFC', '#FFFFFF', '#2563EB'],
-    isDark: false,
-  },
-  {
     id: 'engineer-dark',
     label: 'Engineer Dark',
     shortLabel: 'Engineer',
-    description: 'Nền tối sâu #09090B phong cách Linear/Vercel, điểm nhấn xanh ngọc sắc nét.',
-    swatches: ['#09090B', '#101013', '#10B981'],
+    vibeTag: 'Dev / Systems',
+    description: 'Nền tối obsidian #09090B sắc nét, điểm nhấn Emerald & Cyan chuẩn kỹ sư.',
+    swatches: ['#09090B', '#10B981', '#06B6D4'],
+    sidebarHex: '#111114',
+    cardHex: '#121216',
     isDark: true,
   },
   {
-    id: 'midnight-nord',
-    label: 'Midnight Nord',
-    shortLabel: 'Nord',
-    description: 'Nền xanh xám dịu #1E293B với điểm nhấn pastel nhẹ, tương phản mềm mắt.',
-    swatches: ['#1E293B', '#243246', '#7DD3FC'],
+    id: 'academic-paper',
+    label: 'Academic Paper',
+    shortLabel: 'Paper',
+    vibeTag: 'Nghiên cứu / Đọc sâu',
+    description: 'Giấy kem ấm #FAF7F2, tiêu đề Serif Newsreader thanh lịch, Burgundy & Amber.',
+    swatches: ['#FAF7F2', '#9F1239', '#B45309'],
+    sidebarHex: '#F3EFE6',
+    cardHex: '#FFFFFF',
+    isDark: false,
+    isSerifHeading: true,
+  },
+  {
+    id: 'botanical-lab',
+    label: 'Botanical Lab',
+    shortLabel: 'Botanical',
+    vibeTag: 'Sinh học / Tập trung dịu',
+    description: 'Nền xanh sương #F3F7F4 sạch dịu mắt, điểm nhấn Forest & Teal tự nhiên.',
+    swatches: ['#F3F7F4', '#15803D', '#0D9488'],
+    sidebarHex: '#E8F1EB',
+    cardHex: '#FFFFFF',
+    isDark: false,
+  },
+  {
+    id: 'blossom-lavender',
+    label: 'Blossom Lavender',
+    shortLabel: 'Blossom',
+    vibeTag: 'Sáng tạo / Mềm mại',
+    description: 'Hồng tím phấn dịu #FDF7FA, bo góc mềm 2xl, điểm nhấn Rose & Lavender.',
+    swatches: ['#FDF7FA', '#DB2777', '#8B5CF6'],
+    sidebarHex: '#F8EEF5',
+    cardHex: '#FFFFFF',
+    isDark: false,
+    isSoftRadius: true,
+  },
+  {
+    id: 'oceanic-pro',
+    label: 'Oceanic Pro',
+    shortLabel: 'Oceanic',
+    vibeTag: 'Kinh doanh / Hiện đại',
+    description: 'Trắng lạnh tinh gọn #F4F7FB, trung tính chuyên nghiệp, Cobalt & Sky.',
+    swatches: ['#F4F7FB', '#2563EB', '#0EA5E9'],
+    sidebarHex: '#E9F0F9',
+    cardHex: '#FFFFFF',
+    isDark: false,
+  },
+  {
+    id: 'midnight-glow',
+    label: 'Midnight Glow',
+    shortLabel: 'Midnight',
+    vibeTag: 'Làm đêm / Đậm cá tính',
+    description: 'Tím than sâu #0F1021 giàu chiều sâu, điểm nhấn Violet & Coral nổi bật.',
+    swatches: ['#0F1021', '#A855F7', '#F43F5E'],
+    sidebarHex: '#161830',
+    cardHex: '#1B1E3B',
     isDark: true,
   },
 ]
@@ -57,10 +106,10 @@ function readInitialTheme(): ThemeMode {
 function applyThemeToDocument(theme: ThemeMode) {
   const root = document.documentElement
   root.dataset.theme = theme
-  if (theme === 'minimal-calm') {
-    root.classList.remove('dark')
-  } else {
+  if (DARK_THEMES.has(theme)) {
     root.classList.add('dark')
+  } else {
+    root.classList.remove('dark')
   }
   try {
     localStorage.setItem('pph-theme', theme)
