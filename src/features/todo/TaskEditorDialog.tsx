@@ -29,7 +29,7 @@ import {
   type TaskCategory,
   type TaskPriority,
 } from '@/db/types'
-import { createTask, updateTask } from '@/db/mutations'
+import { useData } from '@/store/DataContext'
 import { getTodayKey, getTomorrowKey } from '@/lib/date'
 import { createId } from '@/lib/utils'
 import { useToast } from '@/components/ui/toast'
@@ -54,6 +54,7 @@ export function TaskEditorDialog({
   defaultCourseId = null,
 }: TaskEditorDialogProps) {
   const { toast } = useToast()
+  const { createTask, updateTask } = useData()
   const [title, setTitle] = React.useState('')
   const [notes, setNotes] = React.useState('')
   const [category, setCategory] = React.useState<TaskCategory>('Học tập')

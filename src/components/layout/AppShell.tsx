@@ -11,6 +11,7 @@ import {
   Play,
   Pause,
   Maximize2,
+  LogOut,
   Terminal,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,9 @@ interface AppShellProps {
   activeTab: NavTab
   onTabChange: (tab: NavTab) => void
   onOpenQuickCapture: () => void
+  onToggleTheme: () => void
+  onSignOut: () => void
+  username: string | null
   todayCount: number
   inboxCount: number
   miniTimer?: MiniTimerInfo
@@ -59,12 +63,15 @@ export function AppShell({
   activeTab,
   onTabChange,
   onOpenQuickCapture,
+  onToggleTheme,
+  onSignOut,
+  username,
   todayCount,
   inboxCount,
   miniTimer,
   children,
 }: AppShellProps) {
-  const { theme, toggleTheme } = useTheme()
+  const { theme } = useTheme()
 
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col md:flex-row">
@@ -210,18 +217,40 @@ export function AppShell({
 
         {/* Sidebar Footer */}
         <div className="border-t border-border/70 p-3 flex items-center justify-between gap-2">
-          <div className="text-[11px] text-muted-foreground truncate">
-            {inboxCount > 0 ? `Inbox: ${inboxCount}` : 'Lưu cục bộ (IndexedDB)'}
-          </div>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => void toggleTheme()}
-            aria-label={theme === 'dark' ? 'Chuyển sang Light mode' : 'Chuyển sang Dark mode'}
-            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          <button
+            type="button"
+            onClick={() => onTabChange('settings')}
+            className="min-w-0 text-left cursor-pointer group"
+            title="Cài đặt tài khoản"
           >
-            {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
-          </Button>
+            <div className="truncate font-mono text-xs font-medium text-foreground group-hover:underline">
+              @{username ?? 'user'}
+            </div>
+            <div className="truncate font-mono text-[10px] text-muted-foreground">
+              {inboxCount > 0 ? `Inbox: ${inboxCount} • Cloud` : 'Supabase Sync'}
+            </div>
+          </button>
+          <div className="flex items-center gap-0.5 shrink-0">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? 'Chuyển sang Light mode' : 'Chuyển sang Dark mode'}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            >
+              {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onSignOut}
+              aria-label="Đăng xuất"
+              title="Đăng xuất"
+              className="text-muted-foreground hover:text-destructive"
+            >
+              <LogOut className="size-3.5" />
+            </Button>
+          </div>
         </div>
       </aside>
 
@@ -251,7 +280,7 @@ export function AppShell({
           <Button
             variant="ghost"
             size="icon-sm"
-            onClick={() => void toggleTheme()}
+            onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Chuyển sang Light mode' : 'Chuyển sang Dark mode'}
           >
             {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}

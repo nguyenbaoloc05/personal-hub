@@ -1,12 +1,9 @@
 import * as React from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, Copy, Eraser, Sparkles } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { APP_STATE_KEYS, db } from '@/db/database'
-import { DEFAULT_AI_PROMPT_DRAFT, type AiPromptDraft } from '@/db/types'
-import { saveAiPromptDraft } from '@/db/mutations'
+import { useData } from '@/store/DataContext'
 import { buildCombinedPrompt, estimatePromptStats } from './tokenUtils'
 import { useToast } from '@/components/ui/toast'
 
@@ -36,36 +33,28 @@ async function copyText(text: string): Promise<boolean> {
 
 export function PromptStagingPanel() {
   const { toast } = useToast()
-  const draftRow = useLiveQuery(() => db.appState.get(APP_STATE_KEYS.AI_PROMPT_DRAFT), [])
+  const { aiPromptDraft, saveAiPromptDraft, flushAiPromptDraft } = useData()
 
-  const [context, setContext] = React.useState('')
-  const [request, setRequest] = React.useState('')
+  const [context, setContext] = React.useState(aiPromptDraft.context)
+  const [request, setRequest] = React.useState(aiPromptDraft.request)
   const [copied, setCopied] = React.useState(false)
-  const hydratedRef = React.useRef(false)
   const focusedRef = React.useRef(false)
 
   React.useEffect(() => {
-    if (draftRow === undefined) return
-    const val: AiPromptDraft =
-      draftRow && typeof draftRow.value === 'object' && draftRow.value !== null
-        ? { ...DEFAULT_AI_PROMPT_DRAFT, ...(draftRow.value as Partial<AiPromptDraft>) }
-        : DEFAULT_AI_PROMPT_DRAFT
-
-    if (!hydratedRef.current || !focusedRef.current) {
-      setContext(val.context)
-      setRequest(val.request)
-      hydratedRef.current = true
+    if (!focusedRef.current) {
+      setContext(aiPromptDraft.context)
+      setRequest(aiPromptDraft.request)
     }
-  }, [draftRow])
+  }, [aiPromptDraft.context, aiPromptDraft.request])
 
   const handleContextChange = (val: string) => {
     setContext(val)
-    void saveAiPromptDraft(val, request)
+    saveAiPromptDraft(val, request)
   }
 
   const handleRequestChange = (val: string) => {
     setRequest(val)
-    void saveAiPromptDraft(context, val)
+    saveAiPromptDraft(context, val)
   }
 
   const combinedPrompt = React.useMemo(
@@ -88,10 +77,10 @@ export function PromptStagingPanel() {
     }
   }
 
-  const handleClear = async () => {
+  const handleClear = () => {
     setContext('')
     setRequest('')
-    await saveAiPromptDraft('', '')
+    saveAiPromptDraft('', '', true)
     toast({ title: 'Đã xóa trắng Prompt Staging' })
   }
 
@@ -166,6 +155,7 @@ export function PromptStagingPanel() {
             }}
             onBlur={() => {
               focusedRef.current = false
+              void flushAiPromptDraft()
             }}
             onChange={(e) => handleContextChange(e.target.value)}
             rows={6}
@@ -193,6 +183,7 @@ export function PromptStagingPanel() {
             }}
             onBlur={() => {
               focusedRef.current = false
+              void flushAiPromptDraft()
             }}
             onChange={(e) => handleRequestChange(e.target.value)}
             rows={5}
@@ -213,7 +204,7 @@ export function PromptStagingPanel() {
               variant="outline"
               size="sm"
               disabled={!combinedPrompt}
-              onClick={() => void handleClear()}
+              onClick={handleClear}
               className="gap-1.5"
             >
               <Eraser className="size-3.5" />

@@ -30,7 +30,7 @@ import {
   type Milestone,
   type ProgressMode,
 } from '@/db/types'
-import { createCourse, updateCourse } from '@/db/mutations'
+import { useData } from '@/store/DataContext'
 import { COURSE_COLOR_STYLES } from './courseUtils'
 import { createId, cn } from '@/lib/utils'
 import { useToast } from '@/components/ui/toast'
@@ -43,6 +43,7 @@ interface CourseEditorDialogProps {
 
 export function CourseEditorDialog({ open, onOpenChange, course }: CourseEditorDialogProps) {
   const { toast } = useToast()
+  const { createCourse, updateCourse } = useData()
   const [name, setName] = React.useState('')
   const [code, setCode] = React.useState('')
   const [type, setType] = React.useState<CourseType>('Môn học')

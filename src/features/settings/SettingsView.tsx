@@ -4,11 +4,17 @@ import {
   Database,
   Download,
   Flame,
+  HardDriveUpload,
+  KeyRound,
   Keyboard,
+  LogOut,
   Moon,
+  RefreshCw,
+  ShieldCheck,
   Sun,
   Trash2,
   Upload,
+  User,
 } from 'lucide-react'
 import {
   Card,
@@ -18,7 +24,9 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -31,16 +39,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { useAuth, validatePassword } from '@/features/auth/AuthContext'
 import { useTheme } from '@/components/layout/ThemeProvider'
+import { useData } from '@/store/DataContext'
 import { useToast } from '@/components/ui/toast'
-import {
-  clearAllUserData,
-  exportDataAsJsonFile,
-  importBackupData,
-  parseAndValidateBackup,
-  type ParsedBackup,
-} from '@/db/backup'
-import { seedSampleData } from '@/db/seed'
+import { parseAndValidateBackup, type ParsedBackup } from '@/db/backup'
+import { readLocalDexieSummary, type LocalDexieSummary } from '@/lib/supabaseRepository'
 import { playChime, unlockAudio } from '@/lib/sound'
 
 interface SettingsViewProps {
@@ -60,14 +64,45 @@ export function SettingsView({
   scratchpadCount,
   aiToolCount,
 }: SettingsViewProps) {
-  const { theme, settings, setTheme, patchSettings } = useTheme()
+  const { username, updatePassword, signOut } = useAuth()
+  const { theme } = useTheme()
+  const {
+    settings,
+    patchSettings,
+    exportJsonBackup,
+    importJsonBackup,
+    importLocalDexieData,
+    seedSampleData,
+    clearAllData,
+    refreshData,
+  } = useData()
   const { toast } = useToast()
 
   const [goalInput, setGoalInput] = React.useState(String(settings.dailyFocusGoalMinutes))
+  const [newPassword, setNewPassword] = React.useState('')
+  const [confirmPassword, setConfirmPassword] = React.useState('')
+  const [passwordError, setPasswordError] = React.useState<string | null>(null)
+  const [passwordSaving, setPasswordSaving] = React.useState(false)
+
+  const [localSummary, setLocalSummary] = React.useState<LocalDexieSummary | null>(null)
+  const [importLocalConfirmOpen, setImportLocalConfirmOpen] = React.useState(false)
+
+  const fileInputRef = React.useRef<HTMLInputElement>(null)
+  const [pendingBackup, setPendingBackup] = React.useState<{
+    fileName: string
+    parsed: ParsedBackup
+  } | null>(null)
+  const [importMode, setImportMode] = React.useState<'merge' | 'replace'>('merge')
+  const [clearDialogOpen, setClearDialogOpen] = React.useState(false)
+  const [busy, setBusy] = React.useState(false)
 
   React.useEffect(() => {
     setGoalInput(String(settings.dailyFocusGoalMinutes))
   }, [settings.dailyFocusGoalMinutes])
+
+  React.useEffect(() => {
+    void readLocalDexieSummary().then(setLocalSummary)
+  }, [])
 
   const applyDailyGoal = async (mins: number) => {
     const clamped = Math.min(480, Math.max(10, Math.round(mins)))
@@ -79,33 +114,44 @@ export function SettingsView({
     })
   }
 
-  const fileInputRef = React.useRef<HTMLInputElement>(null)
-  const [pendingBackup, setPendingBackup] = React.useState<{
-    fileName: string
-    parsed: ParsedBackup
-  } | null>(null)
-  const [importMode, setImportMode] = React.useState<'merge' | 'replace'>('merge')
-  const [clearDialogOpen, setClearDialogOpen] = React.useState(false)
-  const [busy, setBusy] = React.useState(false)
-
-  const handleExport = async () => {
-    setBusy(true)
-    try {
-      await exportDataAsJsonFile()
-      toast({
-        title: 'Đã xuất file JSON thành công',
-        description: 'Toàn bộ tasks, môn học, lịch sử Pomodoro và cài đặt đã được sao lưu.',
-        variant: 'success',
-      })
-    } catch {
-      toast({
-        title: 'Xuất dữ liệu thất bại',
-        description: 'Vui lòng thử lại.',
-        variant: 'error',
-      })
-    } finally {
-      setBusy(false)
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setPasswordError(null)
+    const err = validatePassword(newPassword)
+    if (err) {
+      setPasswordError(err)
+      return
     }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('Mật khẩu xác nhận không khớp.')
+      return
+    }
+
+    setPasswordSaving(true)
+    try {
+      const res = await updatePassword(newPassword)
+      if (res.error) {
+        setPasswordError(res.error)
+      } else {
+        setNewPassword('')
+        setConfirmPassword('')
+        toast({
+          title: 'Đã đổi mật khẩu thành công',
+          variant: 'success',
+        })
+      }
+    } finally {
+      setPasswordSaving(false)
+    }
+  }
+
+  const handleExport = () => {
+    exportJsonBackup()
+    toast({
+      title: 'Đã xuất file JSON thành công',
+      description: 'Toàn bộ dữ liệu tài khoản đã được tải về máy.',
+      variant: 'success',
+    })
   }
 
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -131,20 +177,41 @@ export function SettingsView({
     if (!pendingBackup) return
     setBusy(true)
     try {
-      const result = await importBackupData(pendingBackup.parsed, importMode)
+      const result = await importJsonBackup(pendingBackup.parsed, importMode)
       toast({
         title:
           importMode === 'replace'
-            ? 'Đã ghi đè dữ liệu từ file JSON'
-            : 'Đã gộp dữ liệu từ file JSON',
+            ? 'Đã ghi đè dữ liệu lên Supabase'
+            : 'Đã gộp dữ liệu lên Supabase',
         description: `${result.tasks} tasks, ${result.courses} môn học, ${result.sessions} phiên Pomodoro, ${result.timeBlocks} time-blocks, ${result.scratchpadNotes} ghi chú.`,
         variant: 'success',
       })
       setPendingBackup(null)
-    } catch {
+    } catch (err) {
       toast({
         title: 'Nhập dữ liệu thất bại',
-        description: 'Có lỗi xảy ra khi ghi vào IndexedDB.',
+        description: err instanceof Error ? err.message : 'Có lỗi xảy ra khi ghi lên Supabase.',
+        variant: 'error',
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleImportLocalDexie = async () => {
+    setBusy(true)
+    try {
+      const res = await importLocalDexieData()
+      toast({
+        title: 'Đã đồng bộ dữ liệu cục bộ lên Supabase',
+        description: `Đã đẩy ${res.tasks} tasks, ${res.courses} môn học, ${res.sessions} phiên, ${res.timeBlocks} time-blocks, ${res.scratchpadNotes} ghi chú và ${res.aiTools} công cụ AI.`,
+        variant: 'success',
+      })
+      setImportLocalConfirmOpen(false)
+    } catch (err) {
+      toast({
+        title: 'Import Local Data thất bại',
+        description: err instanceof Error ? err.message : 'Vui lòng kiểm tra schema Supabase.',
         variant: 'error',
       })
     } finally {
@@ -157,9 +224,15 @@ export function SettingsView({
     try {
       const res = await seedSampleData()
       toast({
-        title: 'Đã nạp dữ liệu mẫu',
+        title: 'Đã nạp dữ liệu mẫu lên tài khoản',
         description: `Thêm ${res.coursesAdded} môn học, ${res.tasksAdded} tasks, ${res.sessionsAdded} phiên Pomodoro, ${res.timeBlocksAdded} time-blocks và ${res.notesAdded} ghi chú.`,
         variant: 'success',
+      })
+    } catch (err) {
+      toast({
+        title: 'Nạp dữ liệu mẫu thất bại',
+        description: err instanceof Error ? err.message : 'Kiểm tra kết nối Supabase.',
+        variant: 'error',
       })
     } finally {
       setBusy(false)
@@ -169,12 +242,18 @@ export function SettingsView({
   const handleClearAll = async () => {
     setBusy(true)
     try {
-      await clearAllUserData()
+      await clearAllData()
       toast({
-        title: 'Đã xóa toàn bộ dữ liệu',
-        description: 'IndexedDB đã được đặt về trạng thái trống.',
+        title: 'Đã xóa toàn bộ dữ liệu tài khoản',
+        description: 'Tất cả bản ghi của tài khoản hiện tại trên Supabase đã được làm sạch.',
       })
       setClearDialogOpen(false)
+    } catch (err) {
+      toast({
+        title: 'Xóa dữ liệu thất bại',
+        description: err instanceof Error ? err.message : 'Vui lòng thử lại.',
+        variant: 'error',
+      })
     } finally {
       setBusy(false)
     }
@@ -182,19 +261,113 @@ export function SettingsView({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Cài đặt & Dữ liệu</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          Tùy chỉnh giao diện, âm thanh, sao lưu JSON và nạp dữ liệu mẫu (lưu 100% cục bộ trong
-          IndexedDB).
-        </p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Cài đặt, Tài khoản &amp; Dữ liệu
+          </h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Quản lý tài khoản Supabase, giao diện, mục tiêu streak và di trú dữ liệu từ trình duyệt.
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => void refreshData()}
+          className="gap-1.5 self-start sm:self-auto"
+        >
+          <RefreshCw className="size-3.5" />
+          Đồng bộ lại
+        </Button>
       </div>
 
-      {/* Appearance & Audio */}
+      {/* Account Settings */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <User className="size-4 text-muted-foreground" />
+              <CardTitle>Tài khoản (Account Settings)</CardTitle>
+            </div>
+            <Badge
+              variant="outline"
+              className="gap-1.5 border-emerald-500/35 bg-emerald-500/10 font-mono text-[11px] text-emerald-600 dark:text-emerald-400"
+            >
+              <ShieldCheck className="size-3" />
+              RLS ACTIVE • @{username ?? 'user'}
+            </Badge>
+          </div>
+          <CardDescription>
+            Dữ liệu được cô lập hoàn toàn theo tài khoản của bạn trên Supabase PostgreSQL.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <form onSubmit={handleChangePassword} className="space-y-3">
+            <div className="text-xs font-medium text-foreground flex items-center gap-1.5">
+              <KeyRound className="size-3.5 text-muted-foreground" />
+              Đổi mật khẩu
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="settings-new-pass" className="text-xs">
+                  Mật khẩu mới
+                </Label>
+                <Input
+                  id="settings-new-pass"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Tối thiểu 6 ký tự"
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="settings-confirm-pass" className="text-xs">
+                  Xác nhận mật khẩu mới
+                </Label>
+                <Input
+                  id="settings-confirm-pass"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Nhập lại mật khẩu mới"
+                  className="h-8 font-mono text-xs"
+                />
+              </div>
+            </div>
+            {passwordError && <p className="text-xs text-destructive">{passwordError}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                disabled={passwordSaving || !newPassword}
+                className="h-8 text-xs"
+              >
+                {passwordSaving ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void signOut()}
+                data-testid="settings-signout-btn"
+                className="h-8 gap-1.5 text-xs text-destructive hover:text-destructive"
+              >
+                <LogOut className="size-3.5" />
+                Đăng xuất (@{username ?? 'user'})
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Appearance, Audio & Daily Goal */}
       <Card>
         <CardHeader>
-          <CardTitle>Giao diện & Âm thanh</CardTitle>
-          <CardDescription>Cài đặt được lưu trực tiếp trong IndexedDB.</CardDescription>
+          <CardTitle>Giao diện, Âm thanh &amp; Telemetry</CardTitle>
+          <CardDescription>Cài đặt được lưu đồng bộ theo tài khoản trên Supabase.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between gap-4">
@@ -207,13 +380,15 @@ export function SettingsView({
               <div>
                 <p className="text-sm font-medium">Chế độ tối (Dark mode)</p>
                 <p className="text-xs text-muted-foreground">
-                  Mặc định bật giao diện tối giản bảo vệ mắt.
+                  Mặc định bật giao diện Engineer Command Center nền tối.
                 </p>
               </div>
             </div>
             <Switch
               checked={theme === 'dark'}
-              onCheckedChange={(checked) => void setTheme(checked ? 'dark' : 'light')}
+              onCheckedChange={(checked) =>
+                void patchSettings({ theme: checked ? 'dark' : 'light' })
+              }
               aria-label="Bật tắt Dark mode"
             />
           </div>
@@ -250,6 +425,7 @@ export function SettingsView({
               />
             </div>
           </div>
+
           <Separator />
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -303,10 +479,10 @@ export function SettingsView({
         </CardContent>
       </Card>
 
-      {/* Data Management: Export / Import / Seed / Clear */}
+      {/* Data Management: Import Local Data / Export / Import JSON / Seed / Clear */}
       <Card>
         <CardHeader>
-          <CardTitle>Quản lý Dữ liệu (IndexedDB)</CardTitle>
+          <CardTitle>Quản lý Dữ liệu (Supabase Cloud)</CardTitle>
           <CardDescription>
             Hiện có <strong className="text-foreground font-mono tabular-nums">{taskCount}</strong>{' '}
             tasks, <strong className="text-foreground font-mono tabular-nums">{courseCount}</strong>{' '}
@@ -322,10 +498,37 @@ export function SettingsView({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* Import Local IndexedDB (Dexie) */}
+          <div className="flex flex-col gap-3 rounded-xl border border-indigo-500/30 bg-indigo-500/[0.05] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <HardDriveUpload className="size-4 text-indigo-400" />
+                <p className="text-sm font-medium">Import Local Data (từ IndexedDB cũ)</p>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {localSummary && localSummary.total > 0
+                  ? `Phát hiện ${localSummary.tasks} tasks, ${localSummary.courses} môn học, ${localSummary.sessions} phiên Pomodoro, ${localSummary.timeBlocks} time-blocks, ${localSummary.scratchpadNotes} ghi chú trong IndexedDB của trình duyệt này.`
+                  : 'Đẩy dữ liệu trước đây lưu cục bộ trong IndexedDB (Dexie) lên tài khoản Supabase hiện tại.'}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="default"
+              disabled={busy || (localSummary !== null && localSummary.total === 0)}
+              onClick={() => setImportLocalConfirmOpen(true)}
+              data-testid="import-local-data-btn"
+              className="gap-1.5 self-start shrink-0 sm:self-auto"
+            >
+              <HardDriveUpload className="size-3.5" />
+              Import Local Data
+            </Button>
+          </div>
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Button
               variant="outline"
-              onClick={() => void handleExport()}
+              onClick={handleExport}
               disabled={busy}
               className="h-auto justify-start gap-3 p-3.5 text-left"
             >
@@ -333,7 +536,7 @@ export function SettingsView({
               <div>
                 <div className="text-sm font-medium">Export JSON</div>
                 <div className="text-xs font-normal text-muted-foreground">
-                  Tải toàn bộ dữ liệu về máy
+                  Tải toàn bộ dữ liệu tài khoản về máy
                 </div>
               </div>
             </Button>
@@ -348,7 +551,7 @@ export function SettingsView({
               <div>
                 <div className="text-sm font-medium">Import JSON</div>
                 <div className="text-xs font-normal text-muted-foreground">
-                  Khôi phục (Gộp hoặc Ghi đè)
+                  Khôi phục lên Supabase (Gộp hoặc Ghi đè)
                 </div>
               </div>
             </Button>
@@ -367,7 +570,8 @@ export function SettingsView({
             <div className="space-y-0.5">
               <p className="text-sm font-medium">Dữ liệu mẫu (Seed data)</p>
               <p className="text-xs text-muted-foreground">
-                Nạp nhanh môn học, đồ án, tasks có subtask và lịch sử Pomodoro để trải nghiệm ngay.
+                Nạp nhanh môn học, đồ án, tasks, time-blocks và lịch sử Pomodoro 12 tuần cho tài
+                khoản này.
               </p>
             </div>
             <Button
@@ -386,9 +590,10 @@ export function SettingsView({
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-0.5">
-              <p className="text-sm font-medium text-destructive">Xóa toàn bộ dữ liệu</p>
+              <p className="text-sm font-medium text-destructive">Xóa toàn bộ dữ liệu tài khoản</p>
               <p className="text-xs text-muted-foreground">
-                Xóa sạch tasks, môn học/đồ án và lịch sử Pomodoro trong IndexedDB.
+                Xóa sạch tasks, môn học, time-blocks, scratchpad và lịch sử Pomodoro của tài khoản
+                hiện tại trên Supabase.
               </p>
             </div>
             <Button
@@ -417,7 +622,7 @@ export function SettingsView({
           <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
             {[
               { key: 'Ctrl + K', desc: 'Mở Quick Capture & Command Palette' },
-              { key: 'Alt + 1..4', desc: 'Mở nhanh Blackboard, Gmail, ChatGPT, Gemini' },
+              { key: 'Alt + 1..4', desc: 'Mở nhanh 4 link đầu trong Work Zone' },
               { key: '1–6', desc: 'Chuyển Command Center / Tasks / Pomodoro / Study / AI / Cài đặt' },
               { key: 'Space / F / Esc', desc: 'Chạy-dừng Pomodoro & bật/thoát Focus Mode' },
             ].map((item) => (
@@ -435,7 +640,27 @@ export function SettingsView({
         </CardContent>
       </Card>
 
-      {/* Import Confirmation Dialog with Merge / Replace selector */}
+      {/* Confirm Import Local Dexie Data */}
+      <AlertDialog open={importLocalConfirmOpen} onOpenChange={setImportLocalConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Import Local Data lên tài khoản @{username}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Hệ thống sẽ đọc toàn bộ tasks, môn học, lịch sử Pomodoro, time-blocks, ghi chú
+              Scratchpad và công cụ AI từ IndexedDB (Dexie) cục bộ trên trình duyệt này và gộp lên
+              Supabase. Dữ liệu hiện có trên tài khoản không bị xóa.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleImportLocalDexie()}>
+              Xác nhận Import
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Import JSON Confirmation Dialog */}
       <AlertDialog
         open={pendingBackup !== null}
         onOpenChange={(open) => {
@@ -487,7 +712,7 @@ export function SettingsView({
                   >
                     <div className="text-xs font-semibold">Ghi đè (Replace)</div>
                     <div className="mt-0.5 text-[11px] opacity-80">
-                      Xóa sạch dữ liệu cũ rồi nạp lại hoàn toàn từ file.
+                      Xóa sạch dữ liệu cũ của tài khoản rồi nạp lại từ file.
                     </div>
                   </button>
                 </div>
@@ -514,7 +739,7 @@ export function SettingsView({
       <AlertDialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa toàn bộ dữ liệu trong IndexedDB?</AlertDialogTitle>
+            <AlertDialogTitle>Xóa toàn bộ dữ liệu của @{username}?</AlertDialogTitle>
             <AlertDialogDescription>
               Hành động này không thể hoàn tác. Bạn nên bấm Export JSON trước nếu muốn giữ bản sao
               lưu.

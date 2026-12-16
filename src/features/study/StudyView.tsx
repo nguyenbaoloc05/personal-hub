@@ -13,8 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { COURSE_TYPES, type Course, type CourseType, type PomodoroSession, type Task } from '@/db/types'
-import { deleteCourse } from '@/db/mutations'
-import { seedSampleData } from '@/db/seed'
+import { useData } from '@/store/DataContext'
 import { FocusStatsPanel } from '@/features/analytics/FocusStatsPanel'
 import { DeskTelemetryPanel } from '@/features/analytics/DeskTelemetryPanel'
 import { CourseCard } from './CourseCard'
@@ -39,6 +38,7 @@ export function StudyView({
   onStartPomodoroForTask,
 }: StudyViewProps) {
   const { toast } = useToast()
+  const { deleteCourse, seedSampleData } = useData()
   const [typeFilter, setTypeFilter] = React.useState<CourseType | 'all'>('all')
   const [editorOpen, setEditorOpen] = React.useState(false)
   const [editingCourse, setEditingCourse] = React.useState<Course | null>(null)

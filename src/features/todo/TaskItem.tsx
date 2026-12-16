@@ -14,12 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Course, Task } from '@/db/types'
-import {
-  addSubtask,
-  deleteSubtask,
-  toggleSubtask,
-  toggleTaskCompleted,
-} from '@/db/mutations'
+import { useData } from '@/store/DataContext'
 import { diffDaysFromToday, formatShortDate } from '@/lib/date'
 import { CATEGORY_META, PRIORITY_META } from './taskUtils'
 import { COURSE_COLOR_STYLES } from '@/features/study/courseUtils'
@@ -42,6 +37,7 @@ export function TaskItem({
   onDelete,
   onStartPomodoro,
 }: TaskItemProps) {
+  const { addSubtask, deleteSubtask, toggleSubtask, toggleTaskCompleted } = useData()
   const [expanded, setExpanded] = React.useState(false)
   const [quickSubtask, setQuickSubtask] = React.useState('')
 

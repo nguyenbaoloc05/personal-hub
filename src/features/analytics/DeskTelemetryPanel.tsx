@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import type { Course, PomodoroSession, Task } from '@/db/types'
-import { useTheme } from '@/components/layout/ThemeProvider'
+import { useData } from '@/store/DataContext'
 import { formatMinutesHuman } from '@/lib/date'
 import { computeDeskTelemetry } from './telemetryUtils'
 import { ManualSessionDialog } from './ManualSessionDialog'
@@ -32,7 +32,7 @@ export function DeskTelemetryPanel({
   tasks,
   courses,
 }: DeskTelemetryPanelProps) {
-  const { settings } = useTheme()
+  const { settings } = useData()
   const [manualOpen, setManualOpen] = React.useState(false)
 
   const telemetry = React.useMemo(

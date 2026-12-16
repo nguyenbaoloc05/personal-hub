@@ -1,14 +1,11 @@
 import * as React from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { APP_STATE_KEYS, db, saveActivePomodoro } from '@/db/database'
-import {
-  DEFAULT_ACTIVE_POMODORO,
-  type ActivePomodoroState,
-  type PomodoroPhase,
-  type PomodoroPreset,
-  type Task,
+import type {
+  ActivePomodoroState,
+  PomodoroPhase,
+  PomodoroPreset,
+  Task,
 } from '@/db/types'
-import { useTheme } from '@/components/layout/ThemeProvider'
+import { useData } from '@/store/DataContext'
 import { useToast } from '@/components/ui/toast'
 import { formatClock, getTodayKey } from '@/lib/date'
 import { playChime, unlockAudio } from '@/lib/sound'
@@ -26,7 +23,11 @@ interface PomodoroContextValue {
   toggleStartPause: () => Promise<void>
   reset: () => Promise<void>
   switchPhase: (phase: PomodoroPhase) => Promise<void>
-  applyPreset: (preset: PomodoroPreset, focusMinutes?: number, breakMinutes?: number) => Promise<void>
+  applyPreset: (
+    preset: PomodoroPreset,
+    focusMinutes?: number,
+    breakMinutes?: number,
+  ) => Promise<void>
   completeNow: () => Promise<void>
   setFocusMode: (enabled: boolean) => Promise<void>
 }
@@ -34,35 +35,24 @@ interface PomodoroContextValue {
 const PomodoroContext = React.createContext<PomodoroContextValue | null>(null)
 
 export function PomodoroProvider({ children }: { children: React.ReactNode }) {
-  const { settings, patchSettings } = useTheme()
+  const {
+    tasks,
+    settings,
+    activePomodoro: state,
+    patchSettings,
+    saveActivePomodoro,
+    recordFocusPomodoroSession,
+  } = useData()
   const { toast } = useToast()
 
-  const activeRow = useLiveQuery(() => db.appState.get(APP_STATE_KEYS.ACTIVE_POMODORO), [])
-  const state: ActivePomodoroState = React.useMemo(() => {
-    if (!activeRow || typeof activeRow.value !== 'object' || activeRow.value === null) {
-      const focusMs = settings.focusMinutes * 60_000
-      return {
-        ...DEFAULT_ACTIVE_POMODORO,
-        remainingMs: focusMs,
-        plannedDurationMs: focusMs,
-      }
-    }
-    return {
-      ...DEFAULT_ACTIVE_POMODORO,
-      ...(activeRow.value as Partial<ActivePomodoroState>),
-    }
-  }, [activeRow, settings.focusMinutes])
-
-  const selectedTask =
-    useLiveQuery(
-      async () => (state.selectedTaskId ? db.tasks.get(state.selectedTaskId) : undefined),
-      [state.selectedTaskId],
-    ) ?? null
+  const selectedTask = React.useMemo(
+    () => (state.selectedTaskId ? tasks.find((t) => t.id === state.selectedTaskId) ?? null : null),
+    [tasks, state.selectedTaskId],
+  )
 
   const [now, setNow] = React.useState(() => Date.now())
   const completingSessionIdsRef = React.useRef<Set<string>>(new Set())
 
-  // Smooth tick loop only when timer is running
   React.useEffect(() => {
     if (state.status !== 'running') return
     setNow(Date.now())
@@ -85,7 +75,6 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
     return Math.min(1, Math.max(0, elapsed / state.plannedDurationMs))
   }, [state.plannedDurationMs, displayRemainingMs])
 
-  // Sync browser tab title when running
   React.useEffect(() => {
     if (state.status === 'running') {
       const label = state.phase === 'focus' ? 'Tập trung' : 'Nghỉ'
@@ -110,66 +99,36 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
         const breakMs = settings.breakMinutes * 60_000
 
         if (currentPhase === 'focus') {
-          let loggedTaskTitle: string | null = null
-          let loggedMinutes = Math.max(1, Math.round(state.plannedDurationMs / 60_000))
+          const plannedMinutes = Math.max(1, Math.round(state.plannedDurationMs / 60_000))
+          const elapsedMs = Math.max(0, state.plannedDurationMs - displayRemainingMs)
+          const actualMinutes = early
+            ? Math.max(1, Math.round(elapsedMs / 60_000))
+            : plannedMinutes
 
-          await db.transaction(
-            'rw',
-            db.tasks,
-            db.pomodoroSessions,
-            db.appState,
-            async () => {
-              // Idempotency guard so the exact same sessionId can never be logged twice
-              const existingSession = await db.pomodoroSessions.get(sessionId)
-              if (!existingSession) {
-                const task = state.selectedTaskId
-                  ? await db.tasks.get(state.selectedTaskId)
-                  : undefined
+          await recordFocusPomodoroSession({
+            id: sessionId,
+            taskId: selectedTask?.id ?? null,
+            taskTitleSnapshot: selectedTask?.title ?? null,
+            courseId: selectedTask?.courseId ?? null,
+            categorySnapshot: selectedTask?.category ?? null,
+            mode: 'focus',
+            plannedMinutes,
+            actualMinutes,
+            completedAt: Date.now(),
+            dateKey: getTodayKey(),
+          })
 
-                const plannedMinutes = Math.max(1, Math.round(state.plannedDurationMs / 60_000))
-                const elapsedMs = Math.max(0, state.plannedDurationMs - displayRemainingMs)
-                const actualMinutes = early
-                  ? Math.max(1, Math.round(elapsedMs / 60_000))
-                  : plannedMinutes
-
-                loggedMinutes = actualMinutes
-                loggedTaskTitle = task?.title ?? null
-
-                await db.pomodoroSessions.add({
-                  id: sessionId,
-                  taskId: task?.id ?? null,
-                  taskTitleSnapshot: task?.title ?? null,
-                  courseId: task?.courseId ?? null,
-                  categorySnapshot: task?.category ?? null,
-                  mode: 'focus',
-                  plannedMinutes,
-                  actualMinutes,
-                  completedAt: Date.now(),
-                  dateKey: getTodayKey(),
-                })
-
-                if (task) {
-                  await db.tasks.update(task.id, {
-                    completedPomodoros: (task.completedPomodoros ?? 0) + 1,
-                    updatedAt: Date.now(),
-                  })
-                }
-              }
-
-              const nextState: ActivePomodoroState = {
-                sessionId: null,
-                status: 'idle',
-                phase: 'break',
-                selectedTaskId: state.selectedTaskId,
-                startedAt: null,
-                endTimestamp: null,
-                remainingMs: breakMs,
-                plannedDurationMs: breakMs,
-                focusMode: state.focusMode,
-              }
-              await db.appState.put({ key: APP_STATE_KEYS.ACTIVE_POMODORO, value: nextState })
-            },
-          )
+          await saveActivePomodoro({
+            sessionId: null,
+            status: 'idle',
+            phase: 'break',
+            selectedTaskId: state.selectedTaskId,
+            startedAt: null,
+            endTimestamp: null,
+            remainingMs: breakMs,
+            plannedDurationMs: breakMs,
+            focusMode: state.focusMode,
+          })
 
           if (settings.soundEnabled) {
             playChime('focus-complete')
@@ -177,13 +136,13 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
 
           toast({
             title: 'Hoàn thành phiên tập trung!',
-            description: loggedTaskTitle
-              ? `Đã cộng +1 phiên (${loggedMinutes} phút) cho "${loggedTaskTitle}".`
-              : `Đã ghi nhận ${loggedMinutes} phút tập trung vào IndexedDB.`,
+            description: selectedTask
+              ? `Đã cộng +1 phiên (${actualMinutes} phút) cho "${selectedTask.title}".`
+              : `Đã lưu ${actualMinutes} phút tập trung lên Supabase.`,
             variant: 'success',
           })
         } else {
-          const nextState: ActivePomodoroState = {
+          await saveActivePomodoro({
             sessionId: null,
             status: 'idle',
             phase: 'focus',
@@ -193,8 +152,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
             remainingMs: focusMs,
             plannedDurationMs: focusMs,
             focusMode: state.focusMode,
-          }
-          await saveActivePomodoro(nextState)
+          })
 
           if (settings.soundEnabled) {
             playChime('break-complete')
@@ -218,14 +176,16 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       state.selectedTaskId,
       state.focusMode,
       displayRemainingMs,
+      selectedTask,
       settings.focusMinutes,
       settings.breakMinutes,
       settings.soundEnabled,
+      recordFocusPomodoroSession,
+      saveActivePomodoro,
       toast,
     ],
   )
 
-  // Detect natural countdown expiration (including after page reload)
   React.useEffect(() => {
     if (state.status === 'running' && state.endTimestamp && now >= state.endTimestamp) {
       void completePhase(false)
@@ -239,7 +199,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
         selectedTaskId: taskId,
       })
     },
-    [state],
+    [state, saveActivePomodoro],
   )
 
   const start = React.useCallback(async () => {
@@ -248,8 +208,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       state.remainingMs > 0
         ? state.remainingMs
         : (state.phase === 'focus' ? settings.focusMinutes : settings.breakMinutes) * 60_000
-    const planned =
-      state.plannedDurationMs > 0 ? state.plannedDurationMs : baseRemaining
+    const planned = state.plannedDurationMs > 0 ? state.plannedDurationMs : baseRemaining
     const startTime = Date.now()
 
     await saveActivePomodoro({
@@ -261,7 +220,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       remainingMs: baseRemaining,
       plannedDurationMs: planned,
     })
-  }, [state, settings.focusMinutes, settings.breakMinutes])
+  }, [state, settings.focusMinutes, settings.breakMinutes, saveActivePomodoro])
 
   const startForTask = React.useCallback(
     async (taskId: string) => {
@@ -269,8 +228,11 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       const focusMs = settings.focusMinutes * 60_000
       const startTime = Date.now()
 
-      // If already running this exact task in focus phase, keep current countdown
-      if (state.status === 'running' && state.phase === 'focus' && state.selectedTaskId === taskId) {
+      if (
+        state.status === 'running' &&
+        state.phase === 'focus' &&
+        state.selectedTaskId === taskId
+      ) {
         return
       }
 
@@ -286,7 +248,14 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
         focusMode: state.focusMode,
       })
     },
-    [settings.focusMinutes, state.status, state.phase, state.selectedTaskId, state.focusMode],
+    [
+      settings.focusMinutes,
+      state.status,
+      state.phase,
+      state.selectedTaskId,
+      state.focusMode,
+      saveActivePomodoro,
+    ],
   )
 
   const pause = React.useCallback(async () => {
@@ -298,7 +267,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       endTimestamp: null,
       remainingMs: rem,
     })
-  }, [state])
+  }, [state, saveActivePomodoro])
 
   const toggleStartPause = React.useCallback(async () => {
     if (state.status === 'running') {
@@ -320,7 +289,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       remainingMs: durationMs,
       plannedDurationMs: durationMs,
     })
-  }, [state, settings.focusMinutes, settings.breakMinutes])
+  }, [state, settings.focusMinutes, settings.breakMinutes, saveActivePomodoro])
 
   const switchPhase = React.useCallback(
     async (phase: PomodoroPhase) => {
@@ -337,7 +306,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
         plannedDurationMs: durationMs,
       })
     },
-    [state, settings.focusMinutes, settings.breakMinutes],
+    [state, settings.focusMinutes, settings.breakMinutes, saveActivePomodoro],
   )
 
   const applyPreset = React.useCallback(
@@ -370,7 +339,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
         })
       }
     },
-    [patchSettings, settings.focusMinutes, settings.breakMinutes, state],
+    [patchSettings, settings.focusMinutes, settings.breakMinutes, state, saveActivePomodoro],
   )
 
   const completeNow = React.useCallback(async () => {
@@ -384,7 +353,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
         focusMode: enabled,
       })
     },
-    [state],
+    [state, saveActivePomodoro],
   )
 
   const value = React.useMemo<PomodoroContextValue>(

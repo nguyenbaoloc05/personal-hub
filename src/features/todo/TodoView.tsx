@@ -30,8 +30,7 @@ import {
   type TaskCategory,
   type TaskPriority,
 } from '@/db/types'
-import { deleteTask } from '@/db/mutations'
-import { seedSampleData } from '@/db/seed'
+import { useData } from '@/store/DataContext'
 import { getTodayKey } from '@/lib/date'
 import { isTaskInFilter, sortTasks, type TaskFilter } from './taskUtils'
 import { TaskItem } from './TaskItem'
@@ -67,6 +66,7 @@ export function TodoView({
   onStartPomodoroForTask,
 }: TodoViewProps) {
   const { toast } = useToast()
+  const { deleteTask, seedSampleData } = useData()
   const [filter, setFilter] = React.useState<TaskFilter>('today')
   const [categoryFilter, setCategoryFilter] = React.useState<TaskCategory | 'all'>('all')
   const [priorityFilter, setPriorityFilter] = React.useState<TaskPriority | 'all'>('all')
@@ -332,8 +332,8 @@ export function TodoView({
           <AlertDialogHeader>
             <AlertDialogTitle>Xóa nhiệm vụ này?</AlertDialogTitle>
             <AlertDialogDescription>
-              Nhiệm vụ &ldquo;{deletingTask?.title}&rdquo; sẽ bị xóa khỏi IndexedDB. Lịch sử phút
-              tập trung Pomodoro trước đó vẫn được giữ nguyên.
+              Nhiệm vụ &ldquo;{deletingTask?.title}&rdquo; sẽ bị xóa khỏi tài khoản của bạn. Lịch sử
+              phút tập trung Pomodoro trước đó vẫn được giữ nguyên.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

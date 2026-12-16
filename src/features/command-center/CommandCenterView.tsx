@@ -22,7 +22,7 @@ import type {
   Task,
   TimeBlock,
 } from '@/db/types'
-import { toggleTaskCompleted } from '@/db/mutations'
+import { useData } from '@/store/DataContext'
 import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
 import { isTaskInFilter, PRIORITY_META, sortTasks } from '@/features/todo/taskUtils'
 import { formatClock, getCountdownInfo, getTodayKey } from '@/lib/date'
@@ -54,6 +54,7 @@ export function CommandCenterView({
   onStartPomodoroForTask,
 }: CommandCenterViewProps) {
   const pomodoro = usePomodoro()
+  const { toggleTaskCompleted } = useData()
   const todayKey = getTodayKey()
 
   const isFocusLocked =

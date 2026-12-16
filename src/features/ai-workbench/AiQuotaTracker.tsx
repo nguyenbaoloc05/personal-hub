@@ -13,12 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import type { AiTool } from '@/db/types'
-import {
-  createAiTool,
-  deleteAiTool,
-  setAiToolStatus,
-  startAiToolCooldown,
-} from '@/db/mutations'
+import { useData } from '@/store/DataContext'
 import { formatCooldownCountdown, getNextMidnightTimestamp } from './tokenUtils'
 import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
@@ -29,6 +24,7 @@ interface AiQuotaTrackerProps {
 
 export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
   const { toast } = useToast()
+  const { createAiTool, deleteAiTool, setAiToolStatus, startAiToolCooldown } = useData()
   const [now, setNow] = React.useState(() => Date.now())
   const [adding, setAdding] = React.useState(false)
   const [newName, setNewName] = React.useState('')
@@ -57,7 +53,7 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
         })
       }
     }
-  }, [tools, now])
+  }, [tools, now, setAiToolStatus])
 
   const sortedTools = React.useMemo(
     () => [...tools].sort((a, b) => a.createdAt - b.createdAt),
@@ -84,6 +80,7 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
           : getNextMidnightTimestamp(new Date(current))
     const label = preset === 'midnight' ? 'Reset 00:00' : preset
 
+    setNow(current)
     await startAiToolCooldown(tool.id, target, label)
     toast({
       title: `${tool.name} bắt đầu hồi quota (${label})`,

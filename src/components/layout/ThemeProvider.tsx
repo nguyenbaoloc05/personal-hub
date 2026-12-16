@@ -1,17 +1,24 @@
 import * as React from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { APP_STATE_KEYS, db, updateSettings } from '@/db/database'
-import { DEFAULT_SETTINGS, type AppSettings, type ThemeMode } from '@/db/types'
+import type { ThemeMode } from '@/db/types'
 
 interface ThemeContextValue {
   theme: ThemeMode
-  settings: AppSettings
-  setTheme: (theme: ThemeMode) => Promise<void>
-  toggleTheme: () => Promise<void>
-  patchSettings: (patch: Partial<AppSettings>) => Promise<void>
+  setTheme: (theme: ThemeMode) => void
+  toggleTheme: () => void
+  syncThemeFromRemote: (theme: ThemeMode) => void
 }
 
 const ThemeContext = React.createContext<ThemeContextValue | null>(null)
+
+function readInitialTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem('pph-theme')
+    if (saved === 'light') return 'light'
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'dark'
+}
 
 function applyThemeClass(theme: ThemeMode) {
   const root = document.documentElement
@@ -28,45 +35,38 @@ function applyThemeClass(theme: ThemeMode) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const settingsRow = useLiveQuery(() => db.appState.get(APP_STATE_KEYS.SETTINGS), [])
-
-  const settings: AppSettings = React.useMemo(() => {
-    if (!settingsRow || typeof settingsRow.value !== 'object' || settingsRow.value === null) {
-      return DEFAULT_SETTINGS
-    }
-    return { ...DEFAULT_SETTINGS, ...(settingsRow.value as Partial<AppSettings>) }
-  }, [settingsRow])
+  const [theme, setThemeState] = React.useState<ThemeMode>(() => readInitialTheme())
 
   React.useEffect(() => {
-    applyThemeClass(settings.theme)
-  }, [settings.theme])
-
-  const setTheme = React.useCallback(async (theme: ThemeMode) => {
     applyThemeClass(theme)
-    await updateSettings({ theme })
+  }, [theme])
+
+  const setTheme = React.useCallback((next: ThemeMode) => {
+    setThemeState(next)
+    applyThemeClass(next)
   }, [])
 
-  const toggleTheme = React.useCallback(async () => {
-    const next: ThemeMode = settings.theme === 'dark' ? 'light' : 'dark'
-    await setTheme(next)
-  }, [settings.theme, setTheme])
+  const toggleTheme = React.useCallback(() => {
+    setThemeState((prev) => {
+      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark'
+      applyThemeClass(next)
+      return next
+    })
+  }, [])
 
-  const patchSettings = React.useCallback(async (patch: Partial<AppSettings>) => {
-    if (patch.theme) {
-      applyThemeClass(patch.theme)
-    }
-    await updateSettings(patch)
+  const syncThemeFromRemote = React.useCallback((remoteTheme: ThemeMode) => {
+    setThemeState(remoteTheme)
+    applyThemeClass(remoteTheme)
   }, [])
 
   const value = React.useMemo(
     () => ({
-      theme: settings.theme,
-      settings,
+      theme,
       setTheme,
       toggleTheme,
-      patchSettings,
+      syncThemeFromRemote,
     }),
-    [settings, setTheme, toggleTheme, patchSettings],
+    [theme, setTheme, toggleTheme, syncThemeFromRemote],
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

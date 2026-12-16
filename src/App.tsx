@@ -1,9 +1,12 @@
 import * as React from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { db, ensureDefaultAiTools } from '@/db/database'
-import { setAiToolStatus } from '@/db/mutations'
+import { AlertCircle, RefreshCw, Terminal } from 'lucide-react'
 import type { NavTab, Task } from '@/db/types'
 import { AppShell, type MiniTimerInfo } from '@/components/layout/AppShell'
+import { useTheme } from '@/components/layout/ThemeProvider'
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/features/auth/AuthContext'
+import { AuthView } from '@/features/auth/AuthView'
+import { useData } from '@/store/DataContext'
 import { getTodayKey } from '@/lib/date'
 import { isTaskInFilter } from '@/features/todo/taskUtils'
 import { TodoView } from '@/features/todo/TodoView'
@@ -14,31 +17,42 @@ import { FocusModeOverlay } from '@/features/pomodoro/FocusModeOverlay'
 import { StudyView } from '@/features/study/StudyView'
 import { SettingsView } from '@/features/settings/SettingsView'
 import { CommandCenterView } from '@/features/command-center/CommandCenterView'
-import { WORK_LAUNCH_ITEMS } from '@/features/command-center/launchConfig'
 import { AiWorkbenchView } from '@/features/ai-workbench/AiWorkbenchView'
 
-export default function App() {
+function AuthenticatedWorkspace() {
+  const { username, signOut } = useAuth()
+  const { theme } = useTheme()
+  const {
+    tasks,
+    courses,
+    sessions,
+    timeBlocks,
+    scratchpadNotes,
+    aiTools,
+    settings,
+    loading,
+    syncError,
+    refreshData,
+    setAiToolStatus,
+    patchSettings,
+  } = useData()
+
   const [activeTab, setActiveTab] = React.useState<NavTab>('dashboard')
   const [quickCaptureOpen, setQuickCaptureOpen] = React.useState(false)
 
-  // Ensure default 4 AI tools exist on first launch
-  React.useEffect(() => {
-    void ensureDefaultAiTools()
-  }, [])
+  const pomodoro = usePomodoro()
+  const todayKey = getTodayKey()
 
-  const tasks = useLiveQuery(() => db.tasks.toArray(), []) ?? []
-  const courses = useLiveQuery(() => db.courses.toArray(), []) ?? []
-  const sessions = useLiveQuery(() => db.pomodoroSessions.toArray(), []) ?? []
-  const timeBlocks = useLiveQuery(() => db.timeBlocks.toArray(), []) ?? []
-  const scratchpadNotes = useLiveQuery(() => db.scratchpadNotes.toArray(), []) ?? []
-  const aiTools = useLiveQuery(() => db.aiTools.toArray(), []) ?? []
-
-  // Background check to auto-reset expired AI tool cooldowns even when outside AI Workbench tab
+  // Background check to auto-reset expired AI tool cooldowns
   React.useEffect(() => {
     const checkExpired = () => {
       const now = Date.now()
       for (const tool of aiTools) {
-        if (tool.status === 'cooldown' && tool.cooldownUntil !== null && now >= tool.cooldownUntil) {
+        if (
+          tool.status === 'cooldown' &&
+          tool.cooldownUntil !== null &&
+          now >= tool.cooldownUntil
+        ) {
           void setAiToolStatus(tool.id, 'ready')
         }
       }
@@ -46,10 +60,7 @@ export default function App() {
     checkExpired()
     const id = window.setInterval(checkExpired, 15_000)
     return () => window.clearInterval(id)
-  }, [aiTools])
-
-  const pomodoro = usePomodoro()
-  const todayKey = getTodayKey()
+  }, [aiTools, setAiToolStatus])
 
   const todayCount = React.useMemo(
     () => tasks.filter((t) => isTaskInFilter(t, 'today', todayKey)).length,
@@ -62,7 +73,7 @@ export default function App() {
 
   // Global keyboard shortcuts:
   // - Ctrl+K: Quick Capture & Command Palette
-  // - Alt+1..Alt+4: Quick Launch Work URLs in new tab
+  // - Alt+1..Alt+4: Quick Launch first 4 Work Zone links in new tab
   // - 1..6: Switch main tabs (when not typing in inputs)
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -80,7 +91,8 @@ export default function App() {
               ? e.code.slice(5)
               : null
         if (digit) {
-          const item = WORK_LAUNCH_ITEMS.find((entry) => entry.shortcutDigit === digit)
+          const idx = Number(digit) - 1
+          const item = settings.workLinks[idx]
           if (item) {
             e.preventDefault()
             window.open(item.url, '_blank', 'noopener,noreferrer')
@@ -110,7 +122,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [pomodoro.state.focusMode])
+  }, [pomodoro.state.focusMode, settings.workLinks])
 
   const handleStartPomodoroForTask = (task: Task) => {
     void pomodoro.startForTask(task.id)
@@ -136,59 +148,94 @@ export default function App() {
       activeTab={activeTab}
       onTabChange={setActiveTab}
       onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+      onToggleTheme={() => void patchSettings({ theme: theme === 'dark' ? 'light' : 'dark' })}
+      onSignOut={() => void signOut()}
+      username={username}
       todayCount={todayCount}
       inboxCount={inboxCount}
       miniTimer={miniTimer}
     >
-      {activeTab === 'dashboard' && (
-        <CommandCenterView
-          tasks={tasks}
-          courses={courses}
-          sessions={sessions}
-          timeBlocks={timeBlocks}
-          scratchpadNotes={scratchpadNotes}
-          onNavigate={setActiveTab}
-          onOpenQuickCapture={() => setQuickCaptureOpen(true)}
-          onStartPomodoroForTask={handleStartPomodoroForTask}
-        />
+      {syncError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <div className="leading-relaxed">
+              <strong>Lỗi đồng bộ Supabase:</strong> {syncError} — hãy đảm bảo bạn đã chạy{' '}
+              <code className="font-mono">supabase/schema.sql</code> trong Supabase SQL Editor.
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void refreshData()}
+            className="h-7 gap-1 text-xs shrink-0"
+          >
+            <RefreshCw className="size-3" />
+            Thử lại
+          </Button>
+        </div>
       )}
 
-      {activeTab === 'todo' && (
-        <TodoView
-          tasks={tasks}
-          courses={courses}
-          activePomodoroTaskId={
-            pomodoro.state.status !== 'idle' ? pomodoro.state.selectedTaskId : null
-          }
-          onOpenQuickCapture={() => setQuickCaptureOpen(true)}
-          onStartPomodoroForTask={handleStartPomodoroForTask}
-        />
-      )}
+      {loading && tasks.length === 0 && courses.length === 0 && timeBlocks.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-24 text-center">
+          <Terminal className="size-6 animate-pulse text-muted-foreground" />
+          <p className="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
+            SYNCING WORKSPACE FOR @{username ?? 'USER'}...
+          </p>
+        </div>
+      ) : (
+        <>
+          {activeTab === 'dashboard' && (
+            <CommandCenterView
+              tasks={tasks}
+              courses={courses}
+              sessions={sessions}
+              timeBlocks={timeBlocks}
+              scratchpadNotes={scratchpadNotes}
+              onNavigate={setActiveTab}
+              onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+              onStartPomodoroForTask={handleStartPomodoroForTask}
+            />
+          )}
 
-      {activeTab === 'pomodoro' && (
-        <PomodoroView tasks={tasks} courses={courses} sessions={sessions} />
-      )}
+          {activeTab === 'todo' && (
+            <TodoView
+              tasks={tasks}
+              courses={courses}
+              activePomodoroTaskId={
+                pomodoro.state.status !== 'idle' ? pomodoro.state.selectedTaskId : null
+              }
+              onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+              onStartPomodoroForTask={handleStartPomodoroForTask}
+            />
+          )}
 
-      {activeTab === 'study' && (
-        <StudyView
-          courses={courses}
-          tasks={tasks}
-          sessions={sessions}
-          onStartPomodoroForTask={handleStartPomodoroForTask}
-        />
-      )}
+          {activeTab === 'pomodoro' && (
+            <PomodoroView tasks={tasks} courses={courses} sessions={sessions} />
+          )}
 
-      {activeTab === 'ai' && <AiWorkbenchView tools={aiTools} />}
+          {activeTab === 'study' && (
+            <StudyView
+              courses={courses}
+              tasks={tasks}
+              sessions={sessions}
+              onStartPomodoroForTask={handleStartPomodoroForTask}
+            />
+          )}
 
-      {activeTab === 'settings' && (
-        <SettingsView
-          taskCount={tasks.length}
-          courseCount={courses.length}
-          sessionCount={sessions.length}
-          timeBlockCount={timeBlocks.length}
-          scratchpadCount={scratchpadNotes.length}
-          aiToolCount={aiTools.length}
-        />
+          {activeTab === 'ai' && <AiWorkbenchView tools={aiTools} />}
+
+          {activeTab === 'settings' && (
+            <SettingsView
+              taskCount={tasks.length}
+              courseCount={courses.length}
+              sessionCount={sessions.length}
+              timeBlockCount={timeBlocks.length}
+              scratchpadCount={scratchpadNotes.length}
+              aiToolCount={aiTools.length}
+            />
+          )}
+        </>
       )}
 
       <QuickCaptureDialog
@@ -202,4 +249,25 @@ export default function App() {
       <FocusModeOverlay />
     </AppShell>
   )
+}
+
+export default function App() {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-background text-foreground">
+        <Terminal className="size-6 animate-pulse text-muted-foreground" />
+        <p className="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
+          INITIALIZING AUTH SESSION...
+        </p>
+      </div>
+    )
+  }
+
+  if (!user) {
+    return <AuthView />
+  }
+
+  return <AuthenticatedWorkspace />
 }

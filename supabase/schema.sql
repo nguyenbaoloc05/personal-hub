@@ -1,0 +1,352 @@
+-- ============================================================================
+-- Personal Productivity Hub — Supabase Multi-User Schema & RLS
+-- Run this script once in Supabase SQL Editor.
+-- Also disable "Confirm email" under Authentication -> Providers -> Email
+-- so username-based accounts (username@personal-hub.local) can sign in immediately.
+-- ============================================================================
+
+create extension if not exists pgcrypto;
+
+-- ----------------------------------------------------------------------------
+-- 1. profiles
+-- ----------------------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text unique not null check (
+    char_length(username) >= 3
+    and char_length(username) <= 32
+    and username ~ '^[a-z0-9_]+$'
+  ),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- ----------------------------------------------------------------------------
+-- 2. study_items (Môn học / Đồ án)
+-- ----------------------------------------------------------------------------
+create table if not exists public.study_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  code text not null default '',
+  type text not null default 'Môn học' check (type in ('Môn học', 'Đồ án')),
+  color text not null default 'indigo',
+  deadline text,
+  progress_mode text not null default 'auto' check (progress_mode in ('auto', 'manual')),
+  manual_progress integer not null default 0 check (manual_progress >= 0 and manual_progress <= 100),
+  milestones jsonb not null default '[]'::jsonb,
+  notes text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_study_items_user_id on public.study_items(user_id);
+create index if not exists idx_study_items_user_deadline on public.study_items(user_id, deadline);
+
+-- ----------------------------------------------------------------------------
+-- 3. tasks
+-- ----------------------------------------------------------------------------
+create table if not exists public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  notes text not null default '',
+  category text not null default 'Học tập' check (category in ('Học tập', 'Đồ án', 'Công việc', 'Cá nhân')),
+  priority text not null default 'P2' check (priority in ('P1', 'P2', 'P3', 'P4')),
+  due_date text,
+  completed boolean not null default false,
+  completed_at timestamptz,
+  subtasks jsonb not null default '[]'::jsonb,
+  course_id uuid references public.study_items(id) on delete set null,
+  completed_pomodoros integer not null default 0 check (completed_pomodoros >= 0),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_tasks_user_id on public.tasks(user_id);
+create index if not exists idx_tasks_user_due_date on public.tasks(user_id, due_date);
+create index if not exists idx_tasks_user_course on public.tasks(user_id, course_id);
+
+-- ----------------------------------------------------------------------------
+-- 4. pomodoro_sessions
+-- ----------------------------------------------------------------------------
+create table if not exists public.pomodoro_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  task_id uuid references public.tasks(id) on delete set null,
+  task_title_snapshot text,
+  course_id uuid references public.study_items(id) on delete set null,
+  category_snapshot text,
+  mode text not null default 'focus' check (mode in ('focus', 'break')),
+  planned_minutes integer not null default 25 check (planned_minutes > 0),
+  actual_minutes integer not null default 25 check (actual_minutes >= 0),
+  completed_at timestamptz not null default now(),
+  date_key text not null
+);
+
+create index if not exists idx_pomodoro_sessions_user_date on public.pomodoro_sessions(user_id, date_key);
+create index if not exists idx_pomodoro_sessions_user_task on public.pomodoro_sessions(user_id, task_id);
+
+-- ----------------------------------------------------------------------------
+-- 5. time_blocks
+-- ----------------------------------------------------------------------------
+create table if not exists public.time_blocks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  date_key text not null,
+  title text not null,
+  start_time text not null,
+  end_time text not null,
+  category text not null default 'Đồ án' check (category in ('Học tập', 'Đồ án', 'Công việc', 'Cá nhân')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_time_blocks_user_date on public.time_blocks(user_id, date_key);
+
+-- ----------------------------------------------------------------------------
+-- 6. scratchpad_notes
+-- ----------------------------------------------------------------------------
+create table if not exists public.scratchpad_notes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  content text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_scratchpad_notes_user_id on public.scratchpad_notes(user_id, created_at desc);
+
+-- ----------------------------------------------------------------------------
+-- 7. ai_quotas
+-- ----------------------------------------------------------------------------
+create table if not exists public.ai_quotas (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  note text not null default '',
+  status text not null default 'ready' check (status in ('ready', 'low', 'cooldown')),
+  cooldown_until timestamptz,
+  cooldown_label text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_ai_quotas_user_id on public.ai_quotas(user_id, created_at);
+
+-- ----------------------------------------------------------------------------
+-- 8. user_settings
+-- ----------------------------------------------------------------------------
+create table if not exists public.user_settings (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  theme text not null default 'dark' check (theme in ('dark', 'light')),
+  sound_enabled boolean not null default true,
+  pomodoro_preset text not null default '25-5' check (pomodoro_preset in ('25-5', '50-10', 'custom')),
+  focus_minutes integer not null default 25 check (focus_minutes >= 1 and focus_minutes <= 180),
+  break_minutes integer not null default 5 check (break_minutes >= 1 and break_minutes <= 60),
+  daily_focus_goal_minutes integer not null default 60 check (daily_focus_goal_minutes >= 10 and daily_focus_goal_minutes <= 480),
+  work_links jsonb,
+  break_links jsonb,
+  active_pomodoro jsonb,
+  ai_prompt_draft jsonb not null default '{"context":"","request":"","updatedAt":0}'::jsonb,
+  ai_tools_initialized boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+-- ============================================================================
+-- Row Level Security (RLS)
+-- ============================================================================
+
+alter table public.profiles enable row level security;
+alter table public.study_items enable row level security;
+alter table public.tasks enable row level security;
+alter table public.pomodoro_sessions enable row level security;
+alter table public.time_blocks enable row level security;
+alter table public.scratchpad_notes enable row level security;
+alter table public.ai_quotas enable row level security;
+alter table public.user_settings enable row level security;
+
+-- profiles policies
+drop policy if exists "profiles_select_own" on public.profiles;
+create policy "profiles_select_own" on public.profiles
+  for select using (auth.uid() = id);
+
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own" on public.profiles
+  for insert with check (auth.uid() = id);
+
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own" on public.profiles
+  for update using (auth.uid() = id) with check (auth.uid() = id);
+
+drop policy if exists "profiles_delete_own" on public.profiles;
+create policy "profiles_delete_own" on public.profiles
+  for delete using (auth.uid() = id);
+
+-- study_items policies
+drop policy if exists "study_items_select_own" on public.study_items;
+create policy "study_items_select_own" on public.study_items
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "study_items_insert_own" on public.study_items;
+create policy "study_items_insert_own" on public.study_items
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "study_items_update_own" on public.study_items;
+create policy "study_items_update_own" on public.study_items
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "study_items_delete_own" on public.study_items;
+create policy "study_items_delete_own" on public.study_items
+  for delete using (auth.uid() = user_id);
+
+-- tasks policies
+drop policy if exists "tasks_select_own" on public.tasks;
+create policy "tasks_select_own" on public.tasks
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "tasks_insert_own" on public.tasks;
+create policy "tasks_insert_own" on public.tasks
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "tasks_update_own" on public.tasks;
+create policy "tasks_update_own" on public.tasks
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "tasks_delete_own" on public.tasks;
+create policy "tasks_delete_own" on public.tasks
+  for delete using (auth.uid() = user_id);
+
+-- pomodoro_sessions policies
+drop policy if exists "pomodoro_sessions_select_own" on public.pomodoro_sessions;
+create policy "pomodoro_sessions_select_own" on public.pomodoro_sessions
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "pomodoro_sessions_insert_own" on public.pomodoro_sessions;
+create policy "pomodoro_sessions_insert_own" on public.pomodoro_sessions
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "pomodoro_sessions_update_own" on public.pomodoro_sessions;
+create policy "pomodoro_sessions_update_own" on public.pomodoro_sessions
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "pomodoro_sessions_delete_own" on public.pomodoro_sessions;
+create policy "pomodoro_sessions_delete_own" on public.pomodoro_sessions
+  for delete using (auth.uid() = user_id);
+
+-- time_blocks policies
+drop policy if exists "time_blocks_select_own" on public.time_blocks;
+create policy "time_blocks_select_own" on public.time_blocks
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "time_blocks_insert_own" on public.time_blocks;
+create policy "time_blocks_insert_own" on public.time_blocks
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "time_blocks_update_own" on public.time_blocks;
+create policy "time_blocks_update_own" on public.time_blocks
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "time_blocks_delete_own" on public.time_blocks;
+create policy "time_blocks_delete_own" on public.time_blocks
+  for delete using (auth.uid() = user_id);
+
+-- scratchpad_notes policies
+drop policy if exists "scratchpad_notes_select_own" on public.scratchpad_notes;
+create policy "scratchpad_notes_select_own" on public.scratchpad_notes
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "scratchpad_notes_insert_own" on public.scratchpad_notes;
+create policy "scratchpad_notes_insert_own" on public.scratchpad_notes
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "scratchpad_notes_update_own" on public.scratchpad_notes;
+create policy "scratchpad_notes_update_own" on public.scratchpad_notes
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "scratchpad_notes_delete_own" on public.scratchpad_notes;
+create policy "scratchpad_notes_delete_own" on public.scratchpad_notes
+  for delete using (auth.uid() = user_id);
+
+-- ai_quotas policies
+drop policy if exists "ai_quotas_select_own" on public.ai_quotas;
+create policy "ai_quotas_select_own" on public.ai_quotas
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "ai_quotas_insert_own" on public.ai_quotas;
+create policy "ai_quotas_insert_own" on public.ai_quotas
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "ai_quotas_update_own" on public.ai_quotas;
+create policy "ai_quotas_update_own" on public.ai_quotas
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "ai_quotas_delete_own" on public.ai_quotas;
+create policy "ai_quotas_delete_own" on public.ai_quotas
+  for delete using (auth.uid() = user_id);
+
+-- user_settings policies
+drop policy if exists "user_settings_select_own" on public.user_settings;
+create policy "user_settings_select_own" on public.user_settings
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "user_settings_insert_own" on public.user_settings;
+create policy "user_settings_insert_own" on public.user_settings
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "user_settings_update_own" on public.user_settings;
+create policy "user_settings_update_own" on public.user_settings
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "user_settings_delete_own" on public.user_settings;
+create policy "user_settings_delete_own" on public.user_settings
+  for delete using (auth.uid() = user_id);
+
+-- ============================================================================
+-- Helper Trigger & RPC for Username Auth
+-- ============================================================================
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_username text;
+begin
+  v_username := lower(coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)));
+  v_username := regexp_replace(v_username, '[^a-z0-9_]', '_', 'g');
+  if char_length(v_username) < 3 then
+    v_username := 'user_' || substr(replace(new.id::text, '-', ''), 1, 8);
+  end if;
+
+  insert into public.profiles (id, username)
+  values (new.id, substr(v_username, 1, 32))
+  on conflict (id) do nothing;
+
+  insert into public.user_settings (user_id)
+  values (new.id)
+  on conflict (user_id) do nothing;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+create or replace function public.is_username_taken(p_username text)
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select exists(
+    select 1 from public.profiles where username = lower(trim(p_username))
+  );
+$$;
+
+grant execute on function public.is_username_taken(text) to anon, authenticated;

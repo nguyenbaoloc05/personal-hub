@@ -31,7 +31,7 @@ import {
   type TaskCategory,
   type TaskPriority,
 } from '@/db/types'
-import { createTask } from '@/db/mutations'
+import { useData } from '@/store/DataContext'
 import { getTodayKey, getTomorrowKey } from '@/lib/date'
 import { useTheme } from '@/components/layout/ThemeProvider'
 import { useToast } from '@/components/ui/toast'
@@ -54,7 +54,8 @@ export function QuickCaptureDialog({
   onOpenFocusMode,
   onTaskCreated,
 }: QuickCaptureDialogProps) {
-  const { theme, toggleTheme } = useTheme()
+  const { theme } = useTheme()
+  const { createTask, patchSettings } = useData()
   const { toast } = useToast()
 
   const [query, setQuery] = React.useState('')
@@ -194,12 +195,12 @@ export function QuickCaptureDialog({
         keywords: 'theme dark light giao dien sang toi',
         icon: theme === 'dark' ? Sun : Moon,
         action: () => {
-          void toggleTheme()
+          void patchSettings({ theme: theme === 'dark' ? 'light' : 'dark' })
           onOpenChange(false)
         },
       },
     ],
-    [onNavigate, onOpenChange, onOpenFocusMode, theme, toggleTheme],
+    [onNavigate, onOpenChange, onOpenFocusMode, theme, patchSettings],
   )
 
   const filteredCommands = React.useMemo(() => {

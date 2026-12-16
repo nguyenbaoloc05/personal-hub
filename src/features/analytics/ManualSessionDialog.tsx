@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import type { Course, Task } from '@/db/types'
-import { addManualFocusSession } from '@/db/mutations'
+import { useData } from '@/store/DataContext'
 import { getTodayKey } from '@/lib/date'
 import { useToast } from '@/components/ui/toast'
 
@@ -39,6 +39,7 @@ export function ManualSessionDialog({
   courses,
 }: ManualSessionDialogProps) {
   const { toast } = useToast()
+  const { addManualFocusSession } = useData()
   const [minutes, setMinutes] = React.useState('30')
   const [dateKey, setDateKey] = React.useState(() => getTodayKey())
   const [label, setLabel] = React.useState('')

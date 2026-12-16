@@ -4,15 +4,21 @@ import './index.css'
 import App from './App'
 import { ThemeProvider } from './components/layout/ThemeProvider'
 import { ToastProvider } from './components/ui/toast'
+import { AuthProvider } from './features/auth/AuthContext'
+import { DataProvider } from './store/DataContext'
 import { PomodoroProvider } from './features/pomodoro/PomodoroContext'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <ToastProvider>
-        <PomodoroProvider>
-          <App />
-        </PomodoroProvider>
+        <AuthProvider>
+          <DataProvider>
+            <PomodoroProvider>
+              <App />
+            </PomodoroProvider>
+          </DataProvider>
+        </AuthProvider>
       </ToastProvider>
     </ThemeProvider>
   </StrictMode>,

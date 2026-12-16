@@ -75,6 +75,13 @@ export interface PomodoroSession {
   dateKey: string // YYYY-MM-DD local date
 }
 
+export interface LaunchLink {
+  id: string
+  name: string
+  subtitle: string
+  url: string
+}
+
 export interface AppSettings {
   theme: ThemeMode
   soundEnabled: boolean
@@ -82,6 +89,8 @@ export interface AppSettings {
   focusMinutes: number
   breakMinutes: number
   dailyFocusGoalMinutes: number
+  workLinks: LaunchLink[]
+  breakLinks: LaunchLink[]
 }
 
 export interface ActivePomodoroState {
@@ -159,6 +168,46 @@ export const DEFAULT_SETTINGS: AppSettings = {
   focusMinutes: 25,
   breakMinutes: 5,
   dailyFocusGoalMinutes: 60,
+  workLinks: [
+    {
+      id: 'blackboard',
+      name: 'Blackboard HCMIU',
+      subtitle: 'Cổng học tập & bài tập IU',
+      url: 'https://blackboard.hcmiu.edu.vn/webapps/login/?new_loc=%2Fwebapps%2Fportal%2Fexecute%2FdefaultTab',
+    },
+    {
+      id: 'gmail',
+      name: 'Gmail',
+      subtitle: 'Hộp thư công việc & trường học',
+      url: 'https://mail.google.com',
+    },
+    {
+      id: 'chatgpt',
+      name: 'ChatGPT',
+      subtitle: 'Trợ lý code & tra cứu nhanh',
+      url: 'https://chatgpt.com',
+    },
+    {
+      id: 'gemini',
+      name: 'Gemini',
+      subtitle: 'Nghiên cứu & phân tích tài liệu',
+      url: 'https://gemini.google.com',
+    },
+  ],
+  breakLinks: [
+    {
+      id: 'youtube',
+      name: 'YouTube',
+      subtitle: 'Video giải trí trong giờ nghỉ',
+      url: 'https://youtube.com',
+    },
+    {
+      id: 'facebook',
+      name: 'Facebook',
+      subtitle: 'Mạng xã hội & tin nhắn',
+      url: 'https://facebook.com',
+    },
+  ],
 }
 
 export const DEFAULT_AI_PROMPT_DRAFT: AiPromptDraft = {

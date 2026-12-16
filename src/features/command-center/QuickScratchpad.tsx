@@ -1,17 +1,9 @@
 import * as React from 'react'
-import {
-  Check,
-  Copy,
-  ExternalLink,
-  FileCode2,
-  Plus,
-  Trash2,
-} from 'lucide-react'
+import { Check, Copy, ExternalLink, FileCode2, Plus, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import type { ScratchpadNote } from '@/db/types'
-import { db } from '@/db/database'
-import { deleteScratchpadNote, updateScratchpadNote } from '@/db/mutations'
+import { useData } from '@/store/DataContext'
 import { createId } from '@/lib/utils'
 import { useToast } from '@/components/ui/toast'
 
@@ -52,16 +44,17 @@ async function copyToClipboard(text: string): Promise<boolean> {
 
 interface ScratchpadNoteCardProps {
   note: ScratchpadNote
+  onUpdate: (note: ScratchpadNote) => void
+  onFlush: (id: string) => void
   onDelete: (id: string) => void
 }
 
-function ScratchpadNoteCard({ note, onDelete }: ScratchpadNoteCardProps) {
+function ScratchpadNoteCard({ note, onUpdate, onFlush, onDelete }: ScratchpadNoteCardProps) {
   const { toast } = useToast()
   const [content, setContent] = React.useState(note.content)
   const [copied, setCopied] = React.useState(false)
   const focusedRef = React.useRef(false)
 
-  // Sync external updates (e.g. Import JSON) only when user isn't actively typing in this card
   React.useEffect(() => {
     if (!focusedRef.current && note.content !== content) {
       setContent(note.content)
@@ -70,7 +63,11 @@ function ScratchpadNoteCard({ note, onDelete }: ScratchpadNoteCardProps) {
 
   const handleChange = (nextValue: string) => {
     setContent(nextValue)
-    void updateScratchpadNote(note.id, nextValue)
+    onUpdate({
+      ...note,
+      content: nextValue,
+      updatedAt: Date.now(),
+    })
   }
 
   const handleCopy = async () => {
@@ -94,6 +91,7 @@ function ScratchpadNoteCard({ note, onDelete }: ScratchpadNoteCardProps) {
         }}
         onBlur={() => {
           focusedRef.current = false
+          onFlush(note.id)
         }}
         onChange={(e) => handleChange(e.target.value)}
         rows={Math.min(6, Math.max(2, content.split('\n').length))}
@@ -157,6 +155,8 @@ function ScratchpadNoteCard({ note, onDelete }: ScratchpadNoteCardProps) {
 
 export function QuickScratchpad({ notes }: QuickScratchpadProps) {
   const { toast } = useToast()
+  const { upsertScratchpadNote, flushScratchpadNote, deleteScratchpadNote } = useData()
+
   const [draftId, setDraftId] = React.useState<string>(() => createId())
   const [draftContent, setDraftContent] = React.useState('')
   const [draftCreatedAt, setDraftCreatedAt] = React.useState<number | null>(null)
@@ -182,8 +182,7 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
       setDraftCreatedAt(createdAt)
     }
 
-    // Persist immediately to IndexedDB on every keystroke so reload never loses anything
-    void db.scratchpadNotes.put({
+    upsertScratchpadNote({
       id: draftId,
       content: val,
       createdAt,
@@ -193,8 +192,8 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
   }
 
   const handleStartNewNote = () => {
-    // Current draft is already persisted in IndexedDB; rotate to a fresh draft slot
     if (draftContent.trim()) {
+      void flushScratchpadNote(draftId)
       setDraftId(createId())
       setDraftContent('')
       setDraftCreatedAt(null)
@@ -227,8 +226,6 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
     void deleteScratchpadNote(id)
   }
 
-  // Sort persisted notes newest-first by createdAt (so editing never reorders list under cursor)
-  // Exclude current active draftId to avoid duplicating it while typing in the top composer
   const savedList = React.useMemo(
     () =>
       notes
@@ -246,7 +243,7 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="font-mono text-[10px] uppercase text-emerald-600 dark:text-emerald-400">
-            {saveState === 'saved' ? 'AUTO-SAVED' : `${notes.length} NOTES`}
+            {saveState === 'saved' ? 'SYNCED' : `${notes.length} NOTES`}
           </span>
           <Button
             type="button"
@@ -270,6 +267,9 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
             data-testid="scratchpad-draft-input"
             value={draftContent}
             onChange={(e) => handleDraftChange(e.target.value)}
+            onBlur={() => {
+              if (draftCreatedAt !== null) void flushScratchpadNote(draftId)
+            }}
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                 e.preventDefault()
@@ -277,13 +277,13 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
               }
             }}
             rows={3}
-            placeholder="Dán nhanh link, đoạn code hoặc ghi chú tạm... (tự lưu vào IndexedDB ngay khi gõ)"
+            placeholder="Dán nhanh link, đoạn code hoặc ghi chú tạm... (tự động đồng bộ Supabase)"
             className="w-full resize-none bg-transparent font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
 
           <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-border/60 pt-1.5">
             <span className="font-mono text-[10px] text-muted-foreground">
-              {draftContent.trim() ? 'Đã lưu • Ctrl+Enter thêm thẻ mới' : 'IndexedDB auto-save'}
+              {draftContent.trim() ? 'Đã đồng bộ • Ctrl+Enter thêm thẻ mới' : 'Supabase auto-sync'}
             </span>
             {draftContent.trim() && (
               <div className="flex items-center gap-1">
@@ -322,7 +322,13 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
         {savedList.length > 0 && (
           <div className="space-y-2 max-h-[28rem] overflow-y-auto pr-0.5">
             {savedList.map((note) => (
-              <ScratchpadNoteCard key={note.id} note={note} onDelete={handleDeleteSaved} />
+              <ScratchpadNoteCard
+                key={note.id}
+                note={note}
+                onUpdate={(updated) => upsertScratchpadNote(updated)}
+                onFlush={(id) => void flushScratchpadNote(id)}
+                onDelete={handleDeleteSaved}
+              />
             ))}
           </div>
         )}

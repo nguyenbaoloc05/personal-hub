@@ -330,6 +330,32 @@ export function parseAndValidateBackup(jsonText: string): ParsedBackup {
         data.settings.dailyFocusGoalMinutes >= 10
           ? Math.min(480, Math.round(data.settings.dailyFocusGoalMinutes))
           : 60,
+      workLinks: Array.isArray(data.settings.workLinks)
+        ? data.settings.workLinks
+            .filter(
+              (l): l is Record<string, unknown> =>
+                isObject(l) && typeof l.name === 'string' && typeof l.url === 'string',
+            )
+            .map((l) => ({
+              id: typeof l.id === 'string' && l.id ? l.id : crypto.randomUUID(),
+              name: String(l.name),
+              subtitle: typeof l.subtitle === 'string' ? l.subtitle : '',
+              url: String(l.url),
+            }))
+        : DEFAULT_SETTINGS.workLinks,
+      breakLinks: Array.isArray(data.settings.breakLinks)
+        ? data.settings.breakLinks
+            .filter(
+              (l): l is Record<string, unknown> =>
+                isObject(l) && typeof l.name === 'string' && typeof l.url === 'string',
+            )
+            .map((l) => ({
+              id: typeof l.id === 'string' && l.id ? l.id : crypto.randomUUID(),
+              name: String(l.name),
+              subtitle: typeof l.subtitle === 'string' ? l.subtitle : '',
+              url: String(l.url),
+            }))
+        : DEFAULT_SETTINGS.breakLinks,
     }
   }
 

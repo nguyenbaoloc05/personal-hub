@@ -15,7 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Progress } from '@/components/ui/progress'
 import { Slider } from '@/components/ui/slider'
 import type { Course, Task } from '@/db/types'
-import { toggleMilestone, toggleTaskCompleted, updateCourse } from '@/db/mutations'
+import { useData } from '@/store/DataContext'
 import { formatMinutesHuman, formatShortDate, getCountdownInfo } from '@/lib/date'
 import { COURSE_COLOR_STYLES, computeCourseProgress } from './courseUtils'
 import { cn } from '@/lib/utils'
@@ -39,6 +39,7 @@ export function CourseCard({
   onAddTaskForCourse,
   onStartPomodoroForTask,
 }: CourseCardProps) {
+  const { toggleMilestone, toggleTaskCompleted, updateCourse } = useData()
   const [expanded, setExpanded] = React.useState(false)
   const colorStyle = COURSE_COLOR_STYLES[course.color]
   const progress = computeCourseProgress(course, linkedTasks)

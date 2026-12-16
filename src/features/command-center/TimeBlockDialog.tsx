@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { TASK_CATEGORIES, type TaskCategory, type TimeBlock } from '@/db/types'
-import { createTimeBlock, deleteTimeBlock, updateTimeBlock } from '@/db/mutations'
+import { useData } from '@/store/DataContext'
 import { getTodayKey } from '@/lib/date'
 import { CATEGORY_META } from '@/features/todo/taskUtils'
 import {
@@ -49,6 +49,7 @@ export function TimeBlockDialog({
   quickPreset = null,
 }: TimeBlockDialogProps) {
   const { toast } = useToast()
+  const { createTimeBlock, deleteTimeBlock, updateTimeBlock } = useData()
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const [title, setTitle] = React.useState('')
   const [startTime, setStartTime] = React.useState('09:00')
@@ -181,7 +182,7 @@ export function TimeBlockDialog({
           </DialogTitle>
           <DialogDescription>
             Thêm hoặc chỉnh sửa các khung giờ trong ngày. Now &amp; Next HUD tự động cập nhật theo
-            giờ hệ thống và lưu trong IndexedDB.
+            giờ hệ thống và đồng bộ lên Supabase.
           </DialogDescription>
         </DialogHeader>
 

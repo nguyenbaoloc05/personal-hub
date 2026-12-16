@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/select'
 import type { Course, PomodoroSession, Task } from '@/db/types'
 import { usePomodoro } from './PomodoroContext'
-import { useTheme } from '@/components/layout/ThemeProvider'
+import { useData } from '@/store/DataContext'
 import { formatClock, formatMinutesHuman, getTodayKey } from '@/lib/date'
 import { playChime, unlockAudio } from '@/lib/sound'
 import { PRIORITY_META } from '@/features/todo/taskUtils'
@@ -52,7 +52,7 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
     completeNow,
     setFocusMode,
   } = usePomodoro()
-  const { settings, patchSettings } = useTheme()
+  const { settings, patchSettings } = useData()
 
   const [customFocus, setCustomFocus] = React.useState(String(settings.focusMinutes))
   const [customBreak, setCustomBreak] = React.useState(String(settings.breakMinutes))

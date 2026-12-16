@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { usePomodoro } from './PomodoroContext'
-import { useTheme } from '@/components/layout/ThemeProvider'
+import { useData } from '@/store/DataContext'
 import { formatClock } from '@/lib/date'
 import { cn } from '@/lib/utils'
 
@@ -27,7 +27,7 @@ export function FocusModeOverlay() {
     completeNow,
     setFocusMode,
   } = usePomodoro()
-  const { settings, patchSettings } = useTheme()
+  const { settings, patchSettings } = useData()
 
   React.useEffect(() => {
     if (!state.focusMode) return
