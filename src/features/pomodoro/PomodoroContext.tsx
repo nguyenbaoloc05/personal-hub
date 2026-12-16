@@ -76,13 +76,13 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
   }, [state.plannedDurationMs, displayRemainingMs])
 
   React.useEffect(() => {
+    const phaseLabel = state.phase === 'focus' ? 'Focus' : 'Break'
     if (state.status === 'running') {
-      const label = state.phase === 'focus' ? 'Tập trung' : 'Nghỉ'
-      document.title = `${formatClock(displayRemainingMs)} • ${label} — Personal Hub`
+      document.title = `${formatClock(displayRemainingMs)} • ${phaseLabel} — Personal Hub`
     } else if (state.status === 'paused') {
-      document.title = `Tạm dừng ${formatClock(displayRemainingMs)} — Personal Hub`
+      document.title = `Paused ${formatClock(displayRemainingMs)} • ${phaseLabel} — Personal Hub`
     } else {
-      document.title = 'Personal Hub — Engineer Command Center'
+      document.title = 'Personal Hub'
     }
   }, [state.status, state.phase, displayRemainingMs])
 
