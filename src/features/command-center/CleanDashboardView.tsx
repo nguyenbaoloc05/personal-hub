@@ -38,11 +38,13 @@ import {
 import type { Course, PomodoroSession, Task, TimeBlock } from '@/db/types'
 import { useData } from '@/store/DataContext'
 import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
+import { PomodoroRing } from '@/features/pomodoro/PomodoroRing'
 import { NowNextHud } from './NowNextHud'
 import { TaskItem } from '@/features/todo/TaskItem'
 import { TaskEditorDialog } from '@/features/todo/TaskEditorDialog'
+import { EmptyState } from '@/components/ui/empty-state'
 import { isTaskInFilter, sortTasks, type TaskFilter } from '@/features/todo/taskUtils'
-import { formatClock, getTodayKey } from '@/lib/date'
+import { getTodayKey } from '@/lib/date'
 import { playChime, unlockAudio } from '@/lib/sound'
 import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
@@ -128,10 +130,6 @@ export function CleanDashboardView({
     toast({ title: 'Đã xóa nhiệm vụ', description: deletingTask.title })
     setDeletingTask(null)
   }
-
-  const radius = 84
-  const circumference = 2 * Math.PI * radius
-  const strokeDashoffset = circumference * (1 - pomodoro.progressRatio)
 
   return (
     <div data-testid="clean-mode-dashboard" className="mx-auto max-w-5xl space-y-7">
@@ -233,23 +231,24 @@ export function CleanDashboardView({
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed border-border bg-card/50 px-6 py-12 text-center">
-              <p className="text-sm font-medium">Không có nhiệm vụ nào trong mục này</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Thêm nhiệm vụ mới hoặc nhấn Ctrl+K để ghi nhanh.
-              </p>
-              <Button
-                size="sm"
-                onClick={() => {
-                  setEditingTask(null)
-                  setEditorOpen(true)
-                }}
-                className="mt-4 gap-1.5"
-              >
-                <Plus className="size-3.5" />
-                Tạo nhiệm vụ
-              </Button>
-            </div>
+            <EmptyState
+              icon={Inbox}
+              title="Không có nhiệm vụ nào trong mục này"
+              description="Thêm nhiệm vụ mới hoặc nhấn Ctrl+K để ghi nhanh."
+              action={
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEditingTask(null)
+                    setEditorOpen(true)
+                  }}
+                  className="gap-1.5"
+                >
+                  <Plus className="size-3.5" />
+                  Tạo nhiệm vụ
+                </Button>
+              }
+            />
           )}
         </div>
 
@@ -328,41 +327,15 @@ export function CleanDashboardView({
             </div>
 
             {/* Ring Clock */}
-            <div className="relative mx-auto flex size-48 items-center justify-center">
-              <svg className="size-48 -rotate-90" viewBox="0 0 192 192">
-                <circle
-                  cx="96"
-                  cy="96"
-                  r={radius}
-                  stroke="currentColor"
-                  strokeWidth="5"
-                  fill="none"
-                  className="text-muted/70"
-                />
-                <circle
-                  cx="96"
-                  cy="96"
-                  r={radius}
-                  stroke="currentColor"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  fill="none"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={strokeDashoffset}
-                  className={cn(
-                    'transition-[stroke-dashoffset] duration-300',
-                    pomodoro.state.phase === 'focus' ? 'text-emerald-500' : 'text-sky-500',
-                  )}
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-                <span className="font-mono text-4xl font-semibold tracking-tight tabular-nums">
-                  {formatClock(pomodoro.displayRemainingMs)}
-                </span>
-                <span className="mt-1 max-w-[140px] truncate text-[11px] text-muted-foreground">
-                  {pomodoro.selectedTask ? pomodoro.selectedTask.title : 'Tập trung tự do'}
-                </span>
-              </div>
+            <div className="flex justify-center py-1">
+              <PomodoroRing
+                remainingMs={pomodoro.displayRemainingMs}
+                progressRatio={pomodoro.progressRatio}
+                phase={pomodoro.state.phase}
+                status={pomodoro.state.status}
+                subtitle={pomodoro.selectedTask ? pomodoro.selectedTask.title : 'Tập trung tự do'}
+                size="sm"
+              />
             </div>
 
             {/* Controls */}

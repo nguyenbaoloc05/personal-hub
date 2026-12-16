@@ -9,7 +9,8 @@ import {
   LayoutGrid,
   LogOut,
   Maximize2,
-  Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pause,
   Play,
   Search,
@@ -83,6 +84,14 @@ interface AppShellProps {
   children: React.ReactNode
 }
 
+function readInitialCollapsed(): boolean {
+  try {
+    return localStorage.getItem('pph-sidebar-collapsed') === '1'
+  } catch {
+    return false
+  }
+}
+
 export function AppShell({
   activeTab,
   layoutMode,
@@ -100,6 +109,20 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const { theme } = useTheme()
+  const [collapsed, setCollapsed] = React.useState<boolean>(() => readInitialCollapsed())
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem('pph-sidebar-collapsed', next ? '1' : '0')
+      } catch {
+        // Ignore storage errors
+      }
+      return next
+    })
+  }
+
   const navItems = getNavTabsForLayout(layoutMode)
   const activeNavItem = navItems.find((i) => i.id === activeTab) ?? navItems[0]
   const activeThemeMeta = THEME_OPTIONS.find((t) => t.id === theme) ?? THEME_OPTIONS[1]
@@ -115,49 +138,98 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh bg-background text-foreground flex flex-col md:flex-row">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 border-r border-border bg-card/60 backdrop-blur-xs">
-        <div className="flex h-13 items-center justify-between px-4 border-b border-border/70">
-          <button
-            type="button"
-            onClick={() => onTabChange('dashboard')}
-            className="flex items-center gap-2.5 text-left cursor-pointer group"
-          >
-            <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-              {layoutMode === 'clean' ? (
-                <Sparkles className="size-4" />
-              ) : (
-                <Terminal className="size-4" />
-              )}
-            </div>
-            <div className="leading-tight">
-              <div className="text-sm font-semibold tracking-tight">Personal Hub</div>
-              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                {layoutMode === 'clean' ? 'Clean Mode' : 'Command Center'}
+      {/* Collapsible Left Sidebar (220px expanded <-> 64px collapsed) */}
+      <aside
+        data-testid="desktop-sidebar"
+        data-collapsed={collapsed ? 'true' : 'false'}
+        className={cn(
+          'hidden md:flex md:flex-col md:fixed md:inset-y-0 z-30 border-r border-border bg-card/70 backdrop-blur-md transition-[width] duration-200 ease-out',
+          collapsed ? 'md:w-[64px]' : 'md:w-[220px]',
+        )}
+      >
+        {/* Top Brand + Collapse Trigger */}
+        <div
+          className={cn(
+            'flex h-13 items-center border-b border-border/70',
+            collapsed ? 'justify-center px-2' : 'justify-between px-3.5',
+          )}
+        >
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => onTabChange('dashboard')}
+              className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
+            >
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+                {layoutMode === 'clean' ? (
+                  <Sparkles className="size-3.5" />
+                ) : (
+                  <Terminal className="size-3.5" />
+                )}
               </div>
-            </div>
-          </button>
-        </div>
+              <div className="min-w-0 leading-tight">
+                <div className="truncate text-sm font-semibold tracking-tight">Personal Hub</div>
+                <div className="truncate font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  {layoutMode === 'clean' ? 'Clean' : 'Command'}
+                </div>
+              </div>
+            </button>
+          )}
 
-        {/* Quick Capture trigger */}
-        <div className="p-3">
-          <button
+          <Button
             type="button"
-            onClick={onOpenQuickCapture}
-            className="flex w-full items-center justify-between rounded-lg border border-input bg-background/80 px-3 py-2 text-xs text-muted-foreground transition-colors hover:border-ring/50 hover:text-foreground cursor-pointer"
+            variant="ghost"
+            size="icon-sm"
+            onClick={toggleCollapsed}
+            data-testid="sidebar-collapse-btn"
+            aria-label={collapsed ? 'Mở rộng sidebar' : 'Thu gọn sidebar'}
+            title={collapsed ? 'Mở rộng sidebar (220px)' : 'Thu gọn sidebar (64px)'}
+            className="size-7 text-muted-foreground hover:text-foreground shrink-0"
           >
-            <span className="flex items-center gap-2">
-              <Search className="size-3.5" />
-              Quick Capture...
-            </span>
-            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-              Ctrl K
-            </kbd>
-          </button>
+            {collapsed ? (
+              <PanelLeftOpen className="size-4" />
+            ) : (
+              <PanelLeftClose className="size-4" />
+            )}
+          </Button>
         </div>
 
-        {/* Nav Links */}
-        <nav className="flex-1 space-y-1 px-3 py-1" aria-label="Điều hướng chính">
+        {/* Quick Capture (Ctrl+K) */}
+        <div className={cn('p-2.5', collapsed && 'flex justify-center')}>
+          {collapsed ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              onClick={onOpenQuickCapture}
+              aria-label="Quick Capture (Ctrl+K)"
+              title="Quick Capture (Ctrl+K)"
+              className="size-9 bg-background/70"
+            >
+              <Search className="size-4" />
+            </Button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenQuickCapture}
+              className="flex w-full items-center justify-between rounded-lg border border-border bg-background/60 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-ring/50 hover:text-foreground cursor-pointer"
+            >
+              <span className="flex items-center gap-2 truncate">
+                <Search className="size-3.5 shrink-0" />
+                <span className="truncate">Quick Capture</span>
+              </span>
+              <kbd className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground shrink-0">
+                ⌘K
+              </kbd>
+            </button>
+          )}
+        </div>
+
+        {/* Navigation Tabs */}
+        <nav
+          className={cn('flex-1 space-y-1 py-1', collapsed ? 'px-2' : 'px-2.5')}
+          aria-label="Điều hướng chính"
+        >
           {navItems.map((item) => {
             const Icon = item.icon
             const active = activeTab === item.id
@@ -165,127 +237,275 @@ export function AppShell({
               ((layoutMode === 'command-center' && item.id === 'todo') ||
                 (layoutMode === 'clean' && item.id === 'dashboard')) &&
               todayCount > 0
+
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
+                title={collapsed ? `${item.label} (${item.shortcut})` : undefined}
+                aria-label={item.label}
                 className={cn(
-                  'flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer',
+                  'relative flex w-full items-center rounded-lg text-[13px] font-medium transition-colors cursor-pointer',
+                  collapsed ? 'justify-center h-9 px-0' : 'justify-between h-9 px-2.5',
                   active
-                    ? 'bg-accent text-accent-foreground'
-                    : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                    ? 'bg-accent text-foreground'
+                    : 'text-muted-foreground hover:bg-accent/55 hover:text-foreground',
                 )}
               >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="size-4 shrink-0" />
-                  <span>{item.label}</span>
-                </span>
-                {showTodayBadge ? (
+                {active && (
                   <span
-                    className={cn(
-                      'rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums',
-                      active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground',
-                    )}
-                  >
-                    {todayCount}
-                  </span>
-                ) : (
-                  <span className="text-[11px] text-muted-foreground/60 font-mono">
-                    {item.shortcut}
-                  </span>
+                    aria-hidden="true"
+                    className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-primary"
+                  />
+                )}
+                <span className={cn('flex items-center', !collapsed && 'gap-2.5 min-w-0')}>
+                  <Icon
+                    className={cn('size-4 shrink-0', active && 'text-primary')}
+                  />
+                  {!collapsed && <span className="truncate">{item.label}</span>}
+                </span>
+
+                {!collapsed &&
+                  (showTodayBadge ? (
+                    <span
+                      className={cn(
+                        'rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums',
+                        active
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-muted text-muted-foreground',
+                      )}
+                    >
+                      {todayCount}
+                    </span>
+                  ) : (
+                    <span className="font-mono text-[10px] text-muted-foreground/55">
+                      {item.shortcut}
+                    </span>
+                  ))}
+
+                {collapsed && showTodayBadge && (
+                  <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />
                 )}
               </button>
             )
           })}
         </nav>
 
-        {/* Mini Timer in Sidebar when Pomodoro runs in background */}
+        {/* Background Mini-Timer */}
         {miniTimer?.visible && !hideMiniTimer && (
-          <div className="mx-3 mb-3 rounded-lg border border-border bg-background/90 p-3 shadow-xs">
-            <div className="flex items-center justify-between gap-2">
+          <div className={cn('px-2.5 pb-2.5', collapsed && 'px-2')}>
+            {collapsed ? (
               <button
                 type="button"
                 onClick={miniTimer.onOpenPomodoro}
-                className="flex items-center gap-2 text-left min-w-0 cursor-pointer"
+                title={`${formatClock(miniTimer.remainingMs)} — ${miniTimer.taskTitle ?? 'Pomodoro'}`}
+                className="flex w-full flex-col items-center gap-1 rounded-lg border border-border bg-background/80 py-2 cursor-pointer hover:border-primary/50 transition-colors"
               >
                 <span
                   className={cn(
-                    'size-2 shrink-0 rounded-full',
-                    miniTimer.status === 'running'
-                      ? miniTimer.phase === 'focus'
-                        ? 'bg-emerald-500 animate-pulse'
-                        : 'bg-sky-500 animate-pulse'
-                      : 'bg-amber-500',
+                    'size-2 rounded-full',
+                    miniTimer.status === 'running' ? 'bg-primary animate-pulse' : 'bg-amber-500',
                   )}
                 />
-                <span className="font-mono text-sm font-semibold tabular-nums">
+                <span className="font-mono text-[10px] font-semibold tabular-nums">
                   {formatClock(miniTimer.remainingMs)}
                 </span>
-                <span className="text-[11px] text-muted-foreground">
-                  {miniTimer.phase === 'focus' ? 'Tập trung' : 'Nghỉ'}
-                </span>
               </button>
-              <div className="flex items-center gap-1">
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  onClick={miniTimer.onTogglePause}
-                  aria-label={miniTimer.status === 'running' ? 'Tạm dừng' : 'Tiếp tục'}
-                  className="size-7"
-                >
-                  {miniTimer.status === 'running' ? (
-                    <Pause className="size-3.5" />
-                  ) : (
-                    <Play className="size-3.5" />
-                  )}
-                </Button>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  onClick={miniTimer.onOpenFocusMode}
-                  aria-label="Mở Focus Mode"
-                  className="size-7"
-                >
-                  <Maximize2 className="size-3.5" />
-                </Button>
+            ) : (
+              <div className="rounded-lg border border-border bg-background/75 p-2.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <button
+                    type="button"
+                    onClick={miniTimer.onOpenPomodoro}
+                    className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                  >
+                    <span
+                      className={cn(
+                        'size-2 shrink-0 rounded-full',
+                        miniTimer.status === 'running'
+                          ? miniTimer.phase === 'focus'
+                            ? 'bg-primary animate-pulse'
+                            : 'bg-sky-400 animate-pulse'
+                          : 'bg-amber-500',
+                      )}
+                    />
+                    <span className="font-mono text-xs font-semibold tabular-nums">
+                      {formatClock(miniTimer.remainingMs)}
+                    </span>
+                  </button>
+                  <div className="flex items-center gap-0.5">
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      onClick={miniTimer.onTogglePause}
+                      aria-label={miniTimer.status === 'running' ? 'Tạm dừng' : 'Tiếp tục'}
+                      className="size-6"
+                    >
+                      {miniTimer.status === 'running' ? (
+                        <Pause className="size-3" />
+                      ) : (
+                        <Play className="size-3" />
+                      )}
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      onClick={miniTimer.onOpenFocusMode}
+                      aria-label="Mở Focus Mode"
+                      className="size-6"
+                    >
+                      <Maximize2 className="size-3" />
+                    </Button>
+                  </div>
+                </div>
+                {miniTimer.taskTitle && (
+                  <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                    {miniTimer.taskTitle}
+                  </p>
+                )}
               </div>
-            </div>
-            {miniTimer.taskTitle && (
-              <p className="mt-1.5 truncate text-xs text-muted-foreground">
-                {miniTimer.taskTitle}
-              </p>
             )}
           </div>
         )}
 
-        {/* Sidebar Footer */}
-        <div className="border-t border-border/70 p-3 flex items-center justify-between gap-2">
+        {/* Sidebar Layout & Theme Controls */}
+        <div
+          className={cn(
+            'border-t border-border/70',
+            collapsed ? 'flex flex-col items-center gap-1.5 p-2' : 'space-y-2 p-2.5',
+          )}
+        >
+          {collapsed ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() =>
+                  onLayoutModeChange(layoutMode === 'clean' ? 'command-center' : 'clean')
+                }
+                title={
+                  layoutMode === 'clean'
+                    ? 'Đang ở Clean Mode (bấm sang Command Center)'
+                    : 'Đang ở Command Center (bấm sang Clean Mode)'
+                }
+                aria-label="Đổi chế độ bố cục"
+                className="size-8"
+              >
+                {layoutMode === 'clean' ? (
+                  <Columns2 className="size-4 text-primary" />
+                ) : (
+                  <LayoutGrid className="size-4 text-primary" />
+                )}
+              </Button>
+              <button
+                type="button"
+                onClick={cycleThemeClick}
+                title={`Theme: ${activeThemeMeta.label} (bấm để đổi)`}
+                aria-label="Đổi Theme"
+                className="flex size-8 items-center justify-center rounded-lg hover:bg-accent transition-colors cursor-pointer"
+              >
+                <span
+                  className="size-3.5 rounded-full border border-foreground/25"
+                  style={{ backgroundColor: activeThemeMeta.swatches[2] }}
+                />
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 rounded-lg bg-muted/70 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => onLayoutModeChange('clean')}
+                  className={cn(
+                    'rounded-md py-1 text-[11px] font-medium transition-all cursor-pointer',
+                    layoutMode === 'clean'
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Clean
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onLayoutModeChange('command-center')}
+                  className={cn(
+                    'rounded-md py-1 text-[11px] font-medium transition-all cursor-pointer',
+                    layoutMode === 'command-center'
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Command
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted/70 p-0.5">
+                {THEME_OPTIONS.map((opt) => {
+                  const active = theme === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onSelectTheme(opt.id)}
+                      title={opt.label}
+                      className={cn(
+                        'inline-flex items-center justify-center gap-1 rounded-md py-1 text-[10px] font-medium transition-all cursor-pointer',
+                        active
+                          ? 'bg-background text-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      <span
+                        className="size-2 rounded-full border border-foreground/20 shrink-0"
+                        style={{ backgroundColor: opt.swatches[2] }}
+                      />
+                      <span>{opt.shortLabel}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Sidebar Footer: Avatar + Username + Sign Out */}
+        <div
+          className={cn(
+            'border-t border-border/70 p-2.5 flex items-center',
+            collapsed ? 'flex-col gap-1.5 justify-center' : 'justify-between gap-2',
+          )}
+        >
           <button
             type="button"
             onClick={onOpenAvatarPicker}
-            className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
-            title="Đổi Avatar & hồ sơ"
+            className={cn(
+              'flex items-center min-w-0 text-left cursor-pointer group',
+              !collapsed && 'gap-2.5',
+            )}
+            title={`@${username ?? 'user'} — bấm để đổi Avatar`}
           >
             <UserAvatar username={username} avatarUrl={avatarUrl} size="sm" />
-            <div className="min-w-0">
-              <div className="truncate font-mono text-xs font-medium text-foreground group-hover:underline">
-                @{username ?? 'user'}
+            {!collapsed && (
+              <div className="min-w-0">
+                <div className="truncate font-mono text-xs font-medium text-foreground group-hover:text-primary transition-colors">
+                  @{username ?? 'user'}
+                </div>
+                <div className="truncate font-mono text-[10px] text-muted-foreground tabular-nums">
+                  {inboxCount > 0 ? `Inbox: ${inboxCount}` : 'Cloud Sync'}
+                </div>
               </div>
-              <div className="truncate font-mono text-[10px] text-muted-foreground">
-                {inboxCount > 0 ? `Inbox: ${inboxCount} • Cloud` : 'Supabase Sync'}
-              </div>
-            </div>
+            )}
           </button>
+
           <Button
             variant="ghost"
             size="icon-sm"
             onClick={onSignOut}
             aria-label="Đăng xuất"
             title="Đăng xuất"
-            className="text-muted-foreground hover:text-destructive shrink-0"
+            className="size-7 text-muted-foreground hover:text-destructive shrink-0"
           >
             <LogOut className="size-3.5" />
           </Button>
@@ -293,7 +513,7 @@ export function AppShell({
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-2 border-b border-border bg-background/90 px-3 backdrop-blur-md md:hidden">
+      <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-2 border-b border-border bg-background/85 px-3.5 backdrop-blur-md md:hidden">
         <button
           type="button"
           onClick={() => onTabChange('dashboard')}
@@ -312,40 +532,37 @@ export function AppShell({
         </button>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {/* Mobile Layout Mode Toggle */}
           <button
             type="button"
             onClick={() =>
               onLayoutModeChange(layoutMode === 'clean' ? 'command-center' : 'clean')
             }
             data-testid="mobile-layout-toggle"
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-input bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-card/80 px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
             title="Chuyển Clean Mode / Command Center"
           >
             {layoutMode === 'clean' ? (
               <>
-                <Columns2 className="size-3.5 text-emerald-500" />
+                <Columns2 className="size-3.5 text-primary" />
                 <span>Clean</span>
               </>
             ) : (
               <>
-                <LayoutGrid className="size-3.5 text-sky-500" />
+                <LayoutGrid className="size-3.5 text-primary" />
                 <span>HUD</span>
               </>
             )}
           </button>
 
-          {/* Mobile Theme Cycle Button */}
           <button
             type="button"
             onClick={cycleThemeClick}
             data-testid="mobile-theme-toggle"
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card/80 px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
             aria-label={`Đổi giao diện (hiện tại: ${activeThemeMeta.label})`}
-            title={`Theme: ${activeThemeMeta.label} (bấm để đổi)`}
           >
             <span
-              className="size-2.5 rounded-full border border-foreground/30 shrink-0"
+              className="size-2.5 rounded-full border border-foreground/25 shrink-0"
               style={{ backgroundColor: activeThemeMeta.swatches[2] }}
             />
             <span className="font-mono text-[10px]">{activeThemeMeta.shortLabel}</span>
@@ -365,7 +582,6 @@ export function AppShell({
             onClick={onOpenAvatarPicker}
             data-testid="mobile-header-avatar-btn"
             aria-label="Đổi Avatar"
-            title={`@${username ?? 'user'} — bấm để đổi Avatar`}
             className="rounded-full transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <UserAvatar username={username} avatarUrl={avatarUrl} size="sm" />
@@ -374,25 +590,30 @@ export function AppShell({
       </header>
 
       {/* Main Column */}
-      <div className="flex-1 md:pl-60 min-w-0 flex flex-col">
-        {/* Desktop Top Header with Layout Mode & 3-Theme Switchers */}
-        <header className="hidden md:flex sticky top-0 z-20 h-13 items-center justify-between gap-4 border-b border-border/80 bg-background/85 px-7 backdrop-blur-md">
+      <div
+        className={cn(
+          'flex-1 min-w-0 flex flex-col transition-[padding] duration-200 ease-out',
+          collapsed ? 'md:pl-[64px]' : 'md:pl-[220px]',
+        )}
+      >
+        {/* Minimal Linear-Style Desktop Top Header */}
+        <header className="hidden md:flex sticky top-0 z-20 h-13 items-center justify-between gap-4 border-b border-border/70 bg-background/80 px-6 lg:px-8 backdrop-blur-md">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="truncate text-sm font-semibold tracking-tight">
               {activeNavItem?.label ?? 'Personal Hub'}
             </span>
-            <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
-              {layoutMode === 'clean' ? 'CLEAN MODE' : 'COMMAND CENTER'}
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/80">
+              / {layoutMode === 'clean' ? 'Clean Mode' : 'Command Center'}
             </span>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            {/* Layout Mode Switcher */}
+            {/* Layout Mode Pill */}
             <div
               data-testid="layout-mode-switcher"
               role="group"
               aria-label="Chế độ bố cục"
-              className="inline-flex items-center rounded-lg border border-border bg-muted/60 p-0.5"
+              className="inline-flex items-center rounded-lg border border-border bg-muted/50 p-0.5"
             >
               <button
                 type="button"
@@ -424,14 +645,13 @@ export function AppShell({
               </button>
             </div>
 
-            {/* 3-Theme Switcher */}
+            {/* Compact 3-Theme Switcher */}
             <div
               data-testid="theme-switcher"
               role="group"
               aria-label="Chọn giao diện"
-              className="inline-flex items-center rounded-lg border border-border bg-muted/60 p-0.5"
+              className="inline-flex items-center rounded-lg border border-border bg-muted/50 p-0.5"
             >
-              <Palette className="mx-1.5 size-3.5 text-muted-foreground hidden lg:block" />
               {THEME_OPTIONS.map((opt) => {
                 const active = theme === opt.id
                 return (
@@ -450,7 +670,7 @@ export function AppShell({
                   >
                     <span
                       className="size-2.5 rounded-full border border-foreground/25 shrink-0"
-                      style={{ backgroundColor: opt.swatches[0] }}
+                      style={{ backgroundColor: opt.swatches[2] }}
                     />
                     <span className="hidden lg:inline">{opt.shortLabel}</span>
                   </button>
@@ -458,7 +678,7 @@ export function AppShell({
               })}
             </div>
 
-            {/* Header User Avatar + Username Trigger */}
+            {/* Header User Avatar + Username */}
             <button
               type="button"
               onClick={onOpenAvatarPicker}
@@ -474,13 +694,13 @@ export function AppShell({
           </div>
         </header>
 
-        {/* Main Content */}
+        {/* Main Content — Generous Linear/Vercel Breathing Room */}
         <main className="flex-1 min-w-0">
           <div
             className={cn(
-              'mx-auto w-full px-4 py-5 md:px-7 md:py-6',
+              'mx-auto w-full px-5 py-6 md:px-8 md:py-7',
               layoutMode === 'clean' ? 'max-w-5xl' : 'max-w-6xl',
-              miniTimer?.visible && !hideMiniTimer ? 'pb-36 md:pb-8' : 'pb-24 md:pb-8',
+              miniTimer?.visible && !hideMiniTimer ? 'pb-36 md:pb-10' : 'pb-24 md:pb-10',
             )}
           >
             {children}
@@ -490,16 +710,16 @@ export function AppShell({
 
       {/* Mobile Floating Mini-Timer */}
       {miniTimer?.visible && !hideMiniTimer && (
-        <div className="fixed bottom-16 left-3 right-3 z-30 flex items-center justify-between gap-2 rounded-xl border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur-md md:hidden">
+        <div className="fixed bottom-16 left-3 right-3 z-30 flex items-center justify-between gap-2 rounded-xl border border-border bg-card/90 px-3.5 py-2.5 shadow-lg backdrop-blur-md md:hidden">
           <button
             type="button"
             onClick={miniTimer.onOpenPomodoro}
-            className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
           >
             <span
               className={cn(
                 'size-2 shrink-0 rounded-full',
-                miniTimer.status === 'running' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500',
+                miniTimer.status === 'running' ? 'bg-primary animate-pulse' : 'bg-amber-500',
               )}
             />
             <span className="font-mono text-sm font-semibold tabular-nums">
@@ -538,7 +758,7 @@ export function AppShell({
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Điều hướng di động"
-        className="fixed bottom-0 left-0 right-0 z-30 grid h-15 grid-cols-6 border-t border-border bg-background/95 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid h-15 grid-cols-6 border-t border-border bg-background/90 backdrop-blur-md md:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon
@@ -557,10 +777,16 @@ export function AppShell({
                 active ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
-              <Icon className={cn('size-4', active && 'stroke-[2.25]')} />
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 left-3 right-3 h-0.5 rounded-b bg-primary"
+                />
+              )}
+              <Icon className={cn('size-4', active && 'text-primary stroke-[2.25]')} />
               <span className="truncate max-w-full">{item.shortLabel}</span>
               {showBadge && (
-                <span className="absolute right-[12%] top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold text-primary-foreground tabular-nums">
+                <span className="absolute right-[12%] top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9px] font-semibold text-primary-foreground tabular-nums">
                   {todayCount > 99 ? '99+' : todayCount}
                 </span>
               )}

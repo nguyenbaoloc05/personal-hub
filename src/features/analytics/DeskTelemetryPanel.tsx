@@ -2,8 +2,8 @@ import * as React from 'react'
 import { Activity, Flame, Plus, Trophy } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
+import { Separator } from '@/components/ui/separator'
 import type { Course, PomodoroSession, Task } from '@/db/types'
 import { useData } from '@/store/DataContext'
 import { formatMinutesHuman } from '@/lib/date'
@@ -18,11 +18,11 @@ interface DeskTelemetryPanelProps {
 }
 
 const LEVEL_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
-  0: 'bg-muted/75 border-border/50',
-  1: 'bg-emerald-500/25 border-emerald-500/30',
-  2: 'bg-emerald-500/45 border-emerald-500/45',
-  3: 'bg-emerald-500/70 border-emerald-500/65',
-  4: 'bg-emerald-500 border-emerald-400',
+  0: 'bg-muted/75 border-transparent',
+  1: 'bg-primary/25 border-primary/25',
+  2: 'bg-primary/45 border-primary/40',
+  3: 'bg-primary/70 border-primary/65',
+  4: 'bg-primary border-primary',
 }
 
 const ROW_LABELS = ['T2', '', 'T4', '', 'T6', '', 'CN']
@@ -44,59 +44,56 @@ export function DeskTelemetryPanel({
 
   return (
     <Card data-testid="desk-telemetry-panel">
-      <CardHeader className="pb-3 flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+      <CardHeader className="pb-4 flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <div className="flex items-center gap-2 min-w-0">
-          <Activity className="size-4 text-emerald-500 shrink-0" />
-          <CardTitle className="text-sm truncate">Laptop Desk Telemetry</CardTitle>
-          <Badge
-            variant="outline"
-            className="hidden sm:inline-flex font-mono text-[10px] uppercase text-muted-foreground"
-          >
-            12W HEATMAP
-          </Badge>
+          <Activity className="size-4 text-primary shrink-0" />
+          <CardTitle className="truncate">Laptop Desk Telemetry</CardTitle>
+          <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-wider text-muted-foreground/80">
+            12W
+          </span>
         </div>
 
         <Button
           type="button"
           size="sm"
-          variant="secondary"
+          variant="ghost"
           onClick={() => setManualOpen(true)}
           data-testid="add-manual-session-btn"
-          className="h-7 gap-1 px-2.5 text-xs"
+          className="h-7 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
         >
           <Plus className="size-3.5" />
           Manual Session
         </Button>
       </CardHeader>
 
-      <CardContent className="space-y-4">
-        {/* Daily Minimum Streak + Today's Goal Progress */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 rounded-xl border border-border/80 bg-muted/20 p-3.5">
+      <CardContent className="space-y-5">
+        {/* Flat Telemetry Header: Streak + Today Progress (no nested bordered card) */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-12 items-center">
           {/* Streak Counter */}
-          <div className="flex items-center justify-between gap-3 sm:col-span-5 sm:border-r sm:border-border/70 sm:pr-4">
-            <div className="flex items-center gap-2.5">
+          <div className="flex items-center justify-between gap-3 sm:col-span-5 sm:border-r sm:border-border/70 sm:pr-5">
+            <div className="flex items-center gap-3">
               <div
                 className={cn(
-                  'flex size-10 shrink-0 items-center justify-center rounded-lg border',
+                  'flex size-10 shrink-0 items-center justify-center rounded-xl',
                   telemetry.currentStreak > 0
-                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-500'
-                    : 'border-border bg-muted text-muted-foreground',
+                    ? 'bg-primary/12 text-primary'
+                    : 'bg-muted/70 text-muted-foreground',
                 )}
               >
-                <Flame className="size-5" />
+                <Flame className="size-5" strokeWidth={1.75} />
               </div>
               <div>
-                <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  DAILY MINIMUM STREAK
+                <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                  Daily Streak
                 </div>
-                <div className="mt-0.5 flex items-baseline gap-2">
+                <div className="mt-0.5 flex items-baseline gap-1.5">
                   <span
                     data-testid="daily-streak-count"
                     className="font-mono text-2xl font-semibold tracking-tight tabular-nums"
                   >
                     {telemetry.currentStreak}
                   </span>
-                  <span className="text-xs text-muted-foreground">ngày liên tiếp</span>
+                  <span className="text-xs text-muted-foreground">ngày</span>
                 </div>
               </div>
             </div>
@@ -106,23 +103,23 @@ export function DeskTelemetryPanel({
                 <Trophy className="size-3 text-amber-500" />
                 Best {telemetry.bestStreak}d
               </div>
-              <div className="text-[10px]">Goal {telemetry.dailyGoalMinutes}m</div>
+              <div className="text-[10px] text-muted-foreground/75">
+                Goal {telemetry.dailyGoalMinutes}m
+              </div>
             </div>
           </div>
 
           {/* Today Progress */}
           <div className="flex flex-col justify-center space-y-2 sm:col-span-7 sm:pl-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                TIẾN ĐỘ HÔM NAY
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                Tiến độ hôm nay
               </span>
               <span
                 data-testid="daily-streak-progress"
                 className={cn(
                   'font-mono text-xs font-semibold tabular-nums',
-                  telemetry.todayMet
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-foreground',
+                  telemetry.todayMet ? 'text-primary' : 'text-foreground',
                 )}
               >
                 {telemetry.todayMinutes} / {telemetry.dailyGoalMinutes} min
@@ -131,26 +128,32 @@ export function DeskTelemetryPanel({
 
             <Progress
               value={telemetry.todayProgressPct}
-              className="h-2"
-              indicatorClassName={telemetry.todayMet ? 'bg-emerald-500' : 'bg-sky-500'}
+              className="h-1.5"
+              indicatorClassName="bg-primary"
             />
 
             <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
               <span>
                 {telemetry.todayMet
-                  ? 'Đã đạt mục tiêu tối thiểu hôm nay ✓'
-                  : `Còn thiếu ${remainingToGoal} min để đạt mốc`}
+                  ? 'Đạt mốc tối thiểu hôm nay'
+                  : `Còn thiếu ${remainingToGoal} min`}
               </span>
               <span>{telemetry.todayProgressPct}%</span>
             </div>
           </div>
         </div>
 
+        <Separator className="bg-border/70" />
+
         {/* 12-Week GitHub-Style Contribution Heatmap */}
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-              12 tuần gần nhất: <strong className="text-foreground">{formatMinutesHuman(telemetry.total12WeekMinutes)}</strong> ({telemetry.activeDays12Weeks} ngày hoạt động)
+              12 tuần:{' '}
+              <strong className="text-foreground">
+                {formatMinutesHuman(telemetry.total12WeekMinutes)}
+              </strong>{' '}
+              • {telemetry.activeDays12Weeks} ngày hoạt động
             </span>
 
             {/* Legend */}
@@ -166,19 +169,15 @@ export function DeskTelemetryPanel({
             </div>
           </div>
 
-          <div
-            data-testid="contribution-heatmap"
-            className="overflow-x-auto pb-1"
-          >
+          <div data-testid="contribution-heatmap" className="overflow-x-auto pb-1">
             <div className="flex min-w-[260px] flex-col gap-1">
-              {/* Month Header Row — aligned identically with 12-col week grid */}
               <div className="flex items-center gap-1.5">
                 <div className="w-5 shrink-0" aria-hidden="true" />
                 <div className="grid flex-1 grid-cols-12 gap-1">
                   {telemetry.weeks.map((week) => (
                     <div
                       key={week.weekStartKey}
-                      className="font-mono text-[10px] text-muted-foreground truncate"
+                      className="font-mono text-[10px] text-muted-foreground/80 truncate"
                     >
                       {week.monthLabel ?? ''}
                     </div>
@@ -186,21 +185,18 @@ export function DeskTelemetryPanel({
                 </div>
               </div>
 
-              {/* Grid Body: 7 day rows x 12 equal week columns */}
               <div className="flex items-start gap-1.5">
-                {/* Weekday labels */}
                 <div className="grid grid-rows-7 gap-1 w-5 shrink-0">
                   {ROW_LABELS.map((lbl, idx) => (
                     <span
                       key={idx}
-                      className="flex h-3.5 items-center font-mono text-[9px] text-muted-foreground"
+                      className="flex h-3.5 items-center font-mono text-[9px] text-muted-foreground/75"
                     >
                       {lbl}
                     </span>
                   ))}
                 </div>
 
-                {/* 12 Equal Week Columns */}
                 <div className="grid flex-1 grid-cols-12 gap-1">
                   {telemetry.weeks.map((week) => (
                     <div key={week.weekStartKey} className="grid grid-rows-7 gap-1">
@@ -221,9 +217,10 @@ export function DeskTelemetryPanel({
                           className={cn(
                             'h-3.5 w-full rounded-[3px] border transition-colors',
                             cell.isFuture
-                              ? 'border-transparent bg-muted/20 opacity-30'
+                              ? 'border-transparent bg-muted/20 opacity-25'
                               : LEVEL_CLASSES[cell.level],
-                            cell.isToday && 'ring-1 ring-foreground/80 ring-offset-1 ring-offset-card',
+                            cell.isToday &&
+                              'ring-1 ring-foreground/80 ring-offset-1 ring-offset-card',
                           )}
                         />
                       ))}

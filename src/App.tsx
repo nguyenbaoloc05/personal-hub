@@ -1,11 +1,15 @@
 import * as React from 'react'
-import { AlertCircle, RefreshCw, Terminal } from 'lucide-react'
+import { AlertCircle, RefreshCw } from 'lucide-react'
 import type { LayoutMode, NavTab, Task, ThemeMode } from '@/db/types'
 import {
   AppShell,
   getNavTabsForLayout,
   type MiniTimerInfo,
 } from '@/components/layout/AppShell'
+import {
+  AuthSessionSkeleton,
+  WorkspaceSkeleton,
+} from '@/components/layout/WorkspaceSkeleton'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthContext'
 import { AuthView } from '@/features/auth/AuthView'
@@ -42,11 +46,7 @@ const SettingsView = React.lazy(() =>
 )
 
 function ViewFallback() {
-  return (
-    <div className="flex items-center justify-center py-16 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-      LOADING MODULE...
-    </div>
-  )
+  return <WorkspaceSkeleton />
 }
 
 function AuthenticatedWorkspace() {
@@ -228,12 +228,7 @@ function AuthenticatedWorkspace() {
       )}
 
       {loading && tasks.length === 0 && courses.length === 0 && timeBlocks.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-24 text-center">
-          <Terminal className="size-6 animate-pulse text-muted-foreground" />
-          <p className="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-            SYNCING WORKSPACE FOR @{username ?? 'USER'}...
-          </p>
-        </div>
+        <WorkspaceSkeleton />
       ) : (
         <React.Suspense fallback={<ViewFallback />}>
           {activeTab === 'dashboard' &&
@@ -333,14 +328,7 @@ export default function App() {
   const { user, loading } = useAuth()
 
   if (loading) {
-    return (
-      <div className="flex min-h-dvh flex-col items-center justify-center bg-background text-foreground">
-        <Terminal className="size-6 animate-pulse text-muted-foreground" />
-        <p className="mt-3 font-mono text-xs uppercase tracking-widest text-muted-foreground">
-          INITIALIZING AUTH SESSION...
-        </p>
-      </div>
-    )
+    return <AuthSessionSkeleton />
   }
 
   if (!user) {

@@ -2,6 +2,7 @@ import * as React from 'react'
 import { CalendarClock, Database, GraduationCap, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { EmptyState } from '@/components/ui/empty-state'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -207,40 +208,37 @@ export function StudyView({
             ))}
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/40 px-6 py-12 text-center">
-            <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <GraduationCap className="size-5" />
-            </div>
-            <h3 className="mt-3 text-sm font-semibold">Chưa có môn học hay đồ án nào</h3>
-            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-              Thêm môn học/đồ án để theo dõi % tiến độ và deadline đếm ngược, hoặc nạp dữ liệu mẫu
-              để thử ngay.
-            </p>
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <Button
-                size="sm"
-                onClick={() => {
-                  setEditingCourse(null)
-                  setEditorOpen(true)
-                }}
-                className="gap-1.5"
-              >
-                <Plus className="size-4" />
-                Thêm môn / đồ án
-              </Button>
-              {courses.length === 0 && (
+          <EmptyState
+            icon={GraduationCap}
+            title="Chưa có môn học hay đồ án nào"
+            description="Thêm mục mới để theo dõi % tiến độ và đếm ngược deadline."
+            action={
+              <>
                 <Button
                   size="sm"
-                  variant="outline"
-                  onClick={() => void handleQuickSeed()}
+                  onClick={() => {
+                    setEditingCourse(null)
+                    setEditorOpen(true)
+                  }}
                   className="gap-1.5"
                 >
-                  <Database className="size-3.5" />
-                  Nạp dữ liệu mẫu
+                  <Plus className="size-4" />
+                  Thêm môn / đồ án
                 </Button>
-              )}
-            </div>
-          </div>
+                {courses.length === 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleQuickSeed()}
+                    className="gap-1.5"
+                  >
+                    <Database className="size-3.5" />
+                    Nạp dữ liệu mẫu
+                  </Button>
+                )}
+              </>
+            }
+          />
         )}
       </div>
 

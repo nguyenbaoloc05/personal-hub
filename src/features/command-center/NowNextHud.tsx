@@ -72,8 +72,8 @@ export function NowNextHud({
               isFocusLocked
                 ? 'bg-amber-500 animate-pulse'
                 : currentBlock
-                  ? 'bg-emerald-500 animate-pulse'
-                  : 'bg-sky-500',
+                  ? 'bg-primary animate-pulse'
+                  : 'bg-muted-foreground/50',
             )}
           />
           <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-muted-foreground truncate">
@@ -119,7 +119,7 @@ export function NowNextHud({
       {/* Main 3-Panel HUD Grid */}
       <div className="grid grid-cols-1 divide-y divide-border/70 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
         {/* 1. Real-time Digital Clock */}
-        <div className="flex flex-col justify-between p-4 sm:p-5 lg:col-span-4">
+        <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
           <div className="flex items-center justify-between">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
               LOCAL TIME
@@ -141,11 +141,11 @@ export function NowNextHud({
         </div>
 
         {/* 2. CURRENT BLOCK */}
-        <div className="flex flex-col justify-between p-4 sm:p-5 lg:col-span-4">
+        <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
               <Radio className="size-3" />
-              CURRENT BLOCK
+              Current Block
             </span>
             {currentBlock ? (
               <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
@@ -183,10 +183,10 @@ export function NowNextHud({
                 <Progress
                   value={currentProgressPct}
                   className="h-1.5"
-                  indicatorClassName="bg-emerald-500"
+                  indicatorClassName="bg-primary"
                 />
                 <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
-                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                  <span className="text-primary font-medium">
                     Còn {formatMinutesCountdown(currentRemainingMinutes)}
                   </span>
                   <span className="text-muted-foreground">{currentProgressPct}%</span>
@@ -213,7 +213,7 @@ export function NowNextHud({
         </div>
 
         {/* 3. NEXT UP */}
-        <div className="flex flex-col justify-between p-4 sm:p-5 lg:col-span-4">
+        <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-sky-600 dark:text-sky-400">
               <ArrowRight className="size-3" />

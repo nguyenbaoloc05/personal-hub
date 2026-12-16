@@ -97,9 +97,9 @@ export function PromptStagingPanel() {
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {/* Live Telemetry Bar */}
-        <div className="grid grid-cols-3 gap-2 rounded-lg border border-border bg-muted/30 p-3">
-          <div>
+        {/* Flat Telemetry Strip — hairline divided, no nested card box */}
+        <div className="grid grid-cols-3 divide-x divide-border/70 border-y border-border/70 py-3">
+          <div className="pr-3">
             <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               Ký tự
             </div>
@@ -111,7 +111,7 @@ export function PromptStagingPanel() {
             </div>
           </div>
 
-          <div className="border-x border-border/70 px-3">
+          <div className="px-3">
             <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               Số từ
             </div>
@@ -123,13 +123,13 @@ export function PromptStagingPanel() {
             </div>
           </div>
 
-          <div className="pl-1">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+          <div className="pl-3">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-primary">
               Est. Tokens
             </div>
             <div
               data-testid="prompt-token-count"
-              className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"
+              className="mt-0.5 font-mono text-lg font-semibold tabular-nums text-primary"
             >
               ~{stats.estimatedTokens.toLocaleString('vi-VN')}
             </div>

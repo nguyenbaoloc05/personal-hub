@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { EmptyState } from '@/components/ui/empty-state'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -278,38 +279,38 @@ export function TodoView({
           ))}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/40 px-6 py-12 text-center">
-          <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <Inbox className="size-5" />
-          </div>
-          <h3 className="mt-3 text-sm font-semibold">
-            {tasks.length === 0
+        <EmptyState
+          icon={Inbox}
+          title={
+            tasks.length === 0
               ? 'Chưa có nhiệm vụ nào'
-              : 'Không có nhiệm vụ nào trong bộ lọc này'}
-          </h3>
-          <p className="mt-1 max-w-sm text-xs text-muted-foreground leading-relaxed">
-            {tasks.length === 0
-              ? 'Bắt đầu bằng nút Thêm Task, nhấn Ctrl+K hoặc nạp bộ dữ liệu mẫu để trải nghiệm ngay.'
-              : 'Thử đổi bộ lọc Today / Upcoming / Inbox hoặc thêm nhiệm vụ mới.'}
-          </p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <Button size="sm" onClick={handleOpenCreate} className="gap-1.5">
-              <Plus className="size-4" />
-              Tạo nhiệm vụ
-            </Button>
-            {tasks.length === 0 && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void handleQuickSeed()}
-                className="gap-1.5"
-              >
-                <Database className="size-3.5" />
-                Nạp dữ liệu mẫu
+              : 'Không có nhiệm vụ nào trong bộ lọc này'
+          }
+          description={
+            tasks.length === 0
+              ? 'Nhấn Ctrl+K để ghi nhanh hoặc nạp bộ dữ liệu mẫu để trải nghiệm ngay.'
+              : 'Thử chuyển bộ lọc Today / Upcoming / Inbox hoặc thêm nhiệm vụ mới.'
+          }
+          action={
+            <>
+              <Button size="sm" onClick={handleOpenCreate} className="gap-1.5">
+                <Plus className="size-4" />
+                Tạo nhiệm vụ
               </Button>
-            )}
-          </div>
-        </div>
+              {tasks.length === 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleQuickSeed()}
+                  className="gap-1.5"
+                >
+                  <Database className="size-3.5" />
+                  Nạp dữ liệu mẫu
+                </Button>
+              )}
+            </>
+          }
+        />
       )}
 
       {/* Task Create / Edit Dialog */}

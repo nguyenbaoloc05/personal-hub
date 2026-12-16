@@ -12,8 +12,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { usePomodoro } from './PomodoroContext'
+import { PomodoroRing } from './PomodoroRing'
 import { useData } from '@/store/DataContext'
-import { formatClock } from '@/lib/date'
 import { cn } from '@/lib/utils'
 
 export function FocusModeOverlay() {
@@ -46,26 +46,22 @@ export function FocusModeOverlay() {
 
   if (!state.focusMode) return null
 
-  const radius = 136
-  const circumference = 2 * Math.PI * radius
-  const strokeDashoffset = circumference * (1 - progressRatio)
-
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Focus Mode"
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-background p-5 sm:p-8"
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-background/95 backdrop-blur-xl p-5 sm:p-8 animate-overlay-in"
     >
       {/* Top Minimal Header */}
       <div className="flex items-center justify-between">
         <Badge
           variant="outline"
           className={cn(
-            'px-2.5 py-1 text-xs',
+            'px-2.5 py-1 font-mono text-[11px]',
             state.phase === 'focus'
-              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'
-              : 'border-sky-500/35 bg-sky-500/10 text-sky-600 dark:text-sky-300',
+              ? 'border-primary/35 bg-primary/10 text-primary'
+              : 'border-sky-500/35 bg-sky-500/10 text-sky-400',
           )}
         >
           Focus Mode • {state.phase === 'focus' ? 'Tập trung' : 'Nghỉ giải lao'}
@@ -98,48 +94,22 @@ export function FocusModeOverlay() {
 
       {/* Center Sanctuary Clock */}
       <div className="flex flex-col items-center justify-center text-center">
-        <div className="relative flex items-center justify-center">
-          <svg className="size-72 -rotate-90 sm:size-80" viewBox="0 0 300 300">
-            <circle
-              cx="150"
-              cy="150"
-              r={radius}
-              stroke="currentColor"
-              strokeWidth="4"
-              fill="none"
-              className="text-muted/50"
-            />
-            <circle
-              cx="150"
-              cy="150"
-              r={radius}
-              stroke="currentColor"
-              strokeWidth="5"
-              strokeLinecap="round"
-              fill="none"
-              strokeDasharray={circumference}
-              strokeDashoffset={strokeDashoffset}
-              className={cn(
-                'transition-[stroke-dashoffset] duration-300',
-                state.phase === 'focus' ? 'text-emerald-500' : 'text-sky-500',
-              )}
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center px-6">
-            <span className="font-mono text-6xl font-semibold tracking-tight tabular-nums sm:text-7xl">
-              {formatClock(displayRemainingMs)}
-            </span>
-          </div>
-        </div>
+        <PomodoroRing
+          remainingMs={displayRemainingMs}
+          progressRatio={progressRatio}
+          phase={state.phase}
+          status={state.status}
+          size="lg"
+        />
 
         <div className="mt-6 max-w-md space-y-1.5">
           <p className="text-base font-medium sm:text-lg">
             {selectedTask ? selectedTask.title : 'Phiên tập trung không gián đoạn'}
           </p>
           {selectedTask && (
-            <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-              <Timer className="size-3.5 text-amber-500" />
-              Đã hoàn thành {selectedTask.completedPomodoros} phiên cho task này
+            <p className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground tabular-nums">
+              <Timer className="size-3.5 text-primary" />
+              Đã hoàn thành {selectedTask.completedPomodoros} phiên
             </p>
           )}
         </div>
@@ -167,7 +137,12 @@ export function FocusModeOverlay() {
             <RotateCcw className="size-4" />
           </Button>
           {state.status !== 'idle' && (
-            <Button size="lg" variant="secondary" onClick={() => void completeNow()} className="gap-1.5">
+            <Button
+              size="lg"
+              variant="secondary"
+              onClick={() => void completeNow()}
+              className="gap-1.5"
+            >
               <CheckCircle2 className="size-4" />
               {state.phase === 'focus' ? 'Hoàn tất phiên' : 'Xong nghỉ'}
             </Button>
@@ -178,8 +153,9 @@ export function FocusModeOverlay() {
       {/* Bottom Keyboard Hint */}
       <div className="text-center text-xs text-muted-foreground">
         Nhấn <kbd className="rounded border border-border px-1.5 py-0.5 font-mono">Space</kbd> để
-        chạy/tạm dừng • <kbd className="rounded border border-border px-1.5 py-0.5 font-mono">Esc</kbd>{' '}
-        để thoát Focus Mode
+        chạy/tạm dừng •{' '}
+        <kbd className="rounded border border-border px-1.5 py-0.5 font-mono">Esc</kbd> để thoát
+        Focus Mode
       </div>
     </div>
   )

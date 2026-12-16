@@ -308,10 +308,10 @@ export function SettingsView({
             Dữ liệu được cô lập hoàn toàn theo tài khoản của bạn trên Supabase PostgreSQL.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Avatar Profile Row */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
-            <div className="flex items-center gap-3 min-w-0">
+        <CardContent className="space-y-5">
+          {/* Flat Avatar Profile Row (no nested card border) */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 min-w-0">
               <UserAvatar username={username} avatarUrl={avatarUrl} size="lg" />
               <div className="min-w-0">
                 <p className="truncate font-mono text-sm font-semibold text-foreground">
@@ -327,7 +327,7 @@ export function SettingsView({
             <Button
               type="button"
               size="sm"
-              variant="secondary"
+              variant="outline"
               onClick={() => setAvatarDialogOpen(true)}
               data-testid="settings-change-avatar-btn"
               className="gap-1.5 text-xs shrink-0"
@@ -606,12 +606,12 @@ export function SettingsView({
             AI.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Import Local IndexedDB (Dexie) */}
-          <div className="flex flex-col gap-3 rounded-xl border border-indigo-500/30 bg-indigo-500/[0.05] p-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <CardContent className="space-y-5">
+          {/* Import Local IndexedDB (Dexie) — flat surface highlight */}
+          <div className="flex flex-col gap-3 rounded-lg bg-primary/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
-                <HardDriveUpload className="size-4 text-indigo-400" />
+                <HardDriveUpload className="size-4 text-primary" />
                 <p className="text-sm font-medium">Import Local Data (từ IndexedDB cũ)</p>
               </div>
               <p className="text-xs text-muted-foreground">

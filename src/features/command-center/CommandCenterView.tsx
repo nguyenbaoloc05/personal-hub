@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
+import { EmptyState } from '@/components/ui/empty-state'
 import type {
   Course,
   NavTab,
@@ -70,31 +71,32 @@ export function CommandCenterView({
 
   const todayPriorityTasks = React.useMemo(() => {
     const todayTasks = tasks.filter((t) => isTaskInFilter(t, 'today', todayKey))
-    const fallback =
-      todayTasks.length > 0 ? todayTasks : tasks.filter((t) => !t.completed)
+    const fallback = todayTasks.length > 0 ? todayTasks : tasks.filter((t) => !t.completed)
     return sortTasks(fallback).slice(0, 5)
   }, [tasks, todayKey])
 
   const nearestDeadlineCourse = React.useMemo(() => {
-    return courses
-      .filter((c) => c.deadline !== null)
-      .sort((a, b) => (a.deadline ?? '').localeCompare(b.deadline ?? ''))[0] ?? null
+    return (
+      courses
+        .filter((c) => c.deadline !== null)
+        .sort((a, b) => (a.deadline ?? '').localeCompare(b.deadline ?? ''))[0] ?? null
+    )
   }, [courses])
 
   return (
     <div className="space-y-5">
-      {/* 1. Now & Next HUD — Top Full-Width Strip */}
+      {/* 1. Now & Next HUD */}
       <NowNextHud
         timeBlocks={timeBlocks}
         isFocusLocked={isFocusLocked}
         todayFocusMinutes={todayFocusMinutes}
       />
 
-      {/* Main 2-Column Command Grid (Left: Dock + Operational Controls, Right: Quick Scratchpad) */}
+      {/* Main 2-Column Grid */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
         {/* Left Main Column */}
         <div className="space-y-5 lg:col-span-8 min-w-0">
-          {/* 2. Quick Launch Dock (Work Alt+1..4 & Break Zone) */}
+          {/* 2. Quick Launch Dock */}
           <QuickLaunchDock
             pomodoroStatus={pomodoro.state.status}
             pomodoroPhase={pomodoro.state.phase}
@@ -102,23 +104,23 @@ export function CommandCenterView({
 
           {/* Compact Operational Control: Live Pomodoro Strip */}
           <Card>
-            <CardContent className="p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3 min-w-0">
+            <CardContent className="p-5 sm:px-6 flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3.5 min-w-0">
                 <div
                   className={cn(
-                    'flex size-10 shrink-0 items-center justify-center rounded-lg border font-mono',
+                    'flex size-10 shrink-0 items-center justify-center rounded-xl',
                     isFocusLocked
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-500'
+                      ? 'bg-primary/15 text-primary'
                       : pomodoro.state.phase === 'break'
-                        ? 'border-sky-500/40 bg-sky-500/10 text-sky-500'
-                        : 'border-border bg-muted/40 text-muted-foreground',
+                        ? 'bg-sky-500/15 text-sky-400'
+                        : 'bg-muted/70 text-muted-foreground',
                   )}
                 >
-                  <Timer className="size-4.5" />
+                  <Timer className="size-4.5" strokeWidth={1.75} />
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-lg font-semibold tabular-nums leading-none">
+                    <span className="font-mono text-xl font-semibold tabular-nums leading-none">
                       {formatClock(pomodoro.displayRemainingMs)}
                     </span>
                     <Badge
@@ -126,17 +128,17 @@ export function CommandCenterView({
                       className={cn(
                         'font-mono text-[10px] uppercase',
                         pomodoro.state.phase === 'focus'
-                          ? 'border-emerald-500/35 text-emerald-600 dark:text-emerald-400'
-                          : 'border-sky-500/35 text-sky-600 dark:text-sky-400',
+                          ? 'border-primary/35 text-primary'
+                          : 'border-sky-500/35 text-sky-400',
                       )}
                     >
-                      {pomodoro.state.phase === 'focus' ? 'FOCUS' : 'BREAK'} •{' '}
-                      {pomodoro.state.status.toUpperCase()}
+                      {pomodoro.state.phase === 'focus' ? 'Focus' : 'Break'} •{' '}
+                      {pomodoro.state.status}
                     </Badge>
                   </div>
                   <p className="mt-1 truncate text-xs text-muted-foreground">
                     {pomodoro.selectedTask
-                      ? `Task: ${pomodoro.selectedTask.title}`
+                      ? pomodoro.selectedTask.title
                       : 'Chưa gắn task — chạy Focus sẽ tự khóa Break Zone'}
                   </p>
                 </div>
@@ -211,24 +213,24 @@ export function CommandCenterView({
             </CardContent>
           </Card>
 
-          {/* Laptop Desk Telemetry (12-Week Heatmap + Daily Minimum Streak) */}
+          {/* 3. Laptop Desk Telemetry */}
           <DeskTelemetryPanel sessions={sessions} tasks={tasks} courses={courses} />
 
-          {/* Compact Priority Tasks & Nearest Study Deadline */}
+          {/* 4. Priority Tasks (clean hairline-divided rows, no nested boxes) */}
           <Card>
-            <CardHeader className="pb-2.5 flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+            <CardHeader className="pb-3 flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="size-4 text-muted-foreground" />
-                <CardTitle className="text-sm">Ưu tiên hôm nay</CardTitle>
+                <CardTitle>Ưu tiên hôm nay</CardTitle>
               </div>
               <div className="flex items-center gap-1.5">
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
                   onClick={onOpenQuickCapture}
-                  className="h-7 gap-1 px-2 text-xs"
+                  className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  <Plus className="size-3" />
+                  <Plus className="size-3.5" />
                   Quick Capture
                 </Button>
                 <Button
@@ -238,64 +240,69 @@ export function CommandCenterView({
                   className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
                 >
                   Mở To-do
-                  <ArrowUpRight className="size-3" />
+                  <ArrowUpRight className="size-3.5" />
                 </Button>
               </div>
             </CardHeader>
 
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-3">
               {todayPriorityTasks.length > 0 ? (
-                todayPriorityTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    className="flex items-center justify-between gap-2.5 rounded-lg border border-border/75 bg-background/50 px-3 py-2 text-xs"
-                  >
-                    <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
-                      <Checkbox
-                        checked={task.completed}
-                        onCheckedChange={() => void toggleTaskCompleted(task.id)}
-                      />
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          'px-1.5 py-0 font-mono text-[10px]',
-                          PRIORITY_META[task.priority].badgeClass,
-                        )}
-                      >
-                        {task.priority}
-                      </Badge>
-                      <span className="truncate font-medium text-foreground">{task.title}</span>
-                    </label>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {task.completedPomodoros > 0 && (
-                        <span className="font-mono text-[10px] text-amber-600 dark:text-amber-300 tabular-nums">
-                          {task.completedPomodoros}p
+                <div className="divide-y divide-border/60">
+                  {todayPriorityTasks.map((task) => (
+                    <div
+                      key={task.id}
+                      className="flex items-center justify-between gap-3 py-2.5 text-xs first:pt-1 last:pb-1"
+                    >
+                      <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                        <Checkbox
+                          checked={task.completed}
+                          onCheckedChange={() => void toggleTaskCompleted(task.id)}
+                        />
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'px-1.5 py-0 font-mono text-[10px]',
+                            PRIORITY_META[task.priority].badgeClass,
+                          )}
+                        >
+                          {task.priority}
+                        </Badge>
+                        <span className="truncate text-sm font-medium text-foreground">
+                          {task.title}
                         </span>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onStartPomodoroForTask(task)}
-                        className="h-6 px-2 font-mono text-[10px] gap-1"
-                        title="Chạy Pomodoro cho task này"
-                      >
-                        <Timer className="size-3" />
-                        Focus
-                      </Button>
+                      </label>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {task.completedPomodoros > 0 && (
+                          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                            {task.completedPomodoros}p
+                          </span>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => onStartPomodoroForTask(task)}
+                          className="h-7 px-2 font-mono text-[11px] gap-1 text-muted-foreground hover:text-primary"
+                          title="Chạy Pomodoro cho task này"
+                        >
+                          <Timer className="size-3" />
+                          Focus
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  ))}
+                </div>
               ) : (
-                <p className="py-3 text-center text-xs text-muted-foreground">
-                  Không có nhiệm vụ tồn đọng hôm nay. Nhấn{' '}
-                  <kbd className="rounded border border-border px-1 font-mono">Ctrl+K</kbd> để thêm
-                  nhanh.
-                </p>
+                <EmptyState
+                  compact
+                  icon={CheckCircle2}
+                  title="Không còn nhiệm vụ tồn đọng hôm nay"
+                  description="Nhấn Ctrl+K để thêm nhanh công việc mới."
+                />
               )}
 
               {nearestDeadlineCourse && (
-                <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/25 px-3 py-2 text-xs">
+                <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
                     <CalendarClock className="size-3.5 shrink-0 text-amber-500" />
                     <span className="truncate text-muted-foreground">
@@ -306,7 +313,7 @@ export function CommandCenterView({
                   <button
                     type="button"
                     onClick={() => onNavigate('study')}
-                    className="shrink-0 font-mono text-[11px] font-medium text-amber-600 dark:text-amber-300 hover:underline cursor-pointer"
+                    className="shrink-0 font-mono text-[11px] font-medium text-amber-600 dark:text-amber-300 tabular-nums hover:underline cursor-pointer"
                   >
                     {getCountdownInfo(nearestDeadlineCourse.deadline).label}
                   </button>
@@ -316,7 +323,7 @@ export function CommandCenterView({
           </Card>
         </div>
 
-        {/* 3. Right Column: Quick Scratchpad */}
+        {/* Right Column: Quick Scratchpad */}
         <div className="lg:col-span-4 min-w-0">
           <QuickScratchpad notes={scratchpadNotes} />
         </div>

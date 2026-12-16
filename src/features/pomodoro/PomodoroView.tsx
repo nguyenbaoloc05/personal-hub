@@ -24,8 +24,10 @@ import {
 } from '@/components/ui/select'
 import type { Course, PomodoroSession, Task } from '@/db/types'
 import { usePomodoro } from './PomodoroContext'
+import { PomodoroRing } from './PomodoroRing'
+import { EmptyState } from '@/components/ui/empty-state'
 import { useData } from '@/store/DataContext'
-import { formatClock, formatMinutesHuman, getTodayKey } from '@/lib/date'
+import { formatMinutesHuman, getTodayKey } from '@/lib/date'
 import { playChime, unlockAudio } from '@/lib/sound'
 import { PRIORITY_META } from '@/features/todo/taskUtils'
 import { cn } from '@/lib/utils'
@@ -114,11 +116,6 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
     void applyPreset('custom', f, b)
   }
 
-  // SVG Ring dimensions
-  const radius = 112
-  const circumference = 2 * Math.PI * radius
-  const strokeDashoffset = circumference * (1 - progressRatio)
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -199,56 +196,16 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
               </button>
             </div>
 
-            {/* Ring & Clock */}
-            <div className="relative my-7 flex items-center justify-center">
-              <svg className="size-60 -rotate-90 sm:size-64" viewBox="0 0 256 256">
-                <circle
-                  cx="128"
-                  cy="128"
-                  r={radius}
-                  stroke="currentColor"
-                  strokeWidth="6"
-                  fill="none"
-                  className="text-muted/60"
-                />
-                <circle
-                  cx="128"
-                  cy="128"
-                  r={radius}
-                  stroke="currentColor"
-                  strokeWidth="6"
-                  strokeLinecap="round"
-                  fill="none"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={strokeDashoffset}
-                  className={cn(
-                    'transition-[stroke-dashoffset] duration-300',
-                    state.phase === 'focus' ? 'text-emerald-500' : 'text-sky-500',
-                  )}
-                />
-              </svg>
-
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-                <span className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
-                  {state.status === 'running'
-                    ? state.phase === 'focus'
-                      ? 'Đang tập trung'
-                      : 'Đang nghỉ ngơi'
-                    : state.status === 'paused'
-                      ? 'Đang tạm dừng'
-                      : 'Sẵn sàng'}
-                </span>
-                <span className="mt-1 font-mono text-5xl font-semibold tracking-tight tabular-nums sm:text-6xl">
-                  {formatClock(displayRemainingMs)}
-                </span>
-                {selectedTask ? (
-                  <span className="mt-2 max-w-[180px] truncate text-xs text-muted-foreground">
-                    {selectedTask.title}
-                  </span>
-                ) : (
-                  <span className="mt-2 text-xs text-muted-foreground">Phiên tập trung tự do</span>
-                )}
-              </div>
+            {/* Precision SVG Progress Ring */}
+            <div className="my-7 flex items-center justify-center">
+              <PomodoroRing
+                remainingMs={displayRemainingMs}
+                progressRatio={progressRatio}
+                phase={state.phase}
+                status={state.status}
+                subtitle={selectedTask ? selectedTask.title : 'Phiên tập trung tự do'}
+                size="md"
+              />
             </div>
 
             {/* Primary Controls */}
@@ -335,7 +292,7 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
               </Select>
 
               {selectedTask && (
-                <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
+                <div className="rounded-lg bg-muted/40 p-3 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-medium leading-snug">{selectedTask.title}</p>
                     <Badge
@@ -354,9 +311,9 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
                       </>
                     )}
                     <span>•</span>
-                    <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-300 tabular-nums">
+                    <span className="inline-flex items-center gap-1 font-mono font-medium text-primary tabular-nums">
                       <Timer className="size-3" />
-                      {selectedTask.completedPomodoros} phiên đã hoàn thành
+                      {selectedTask.completedPomodoros} phiên
                     </span>
                   </div>
                 </div>
@@ -463,16 +420,16 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
             </CardHeader>
             <CardContent>
               {todaySessions.length > 0 ? (
-                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                <div className="divide-y divide-border/60 max-h-48 overflow-y-auto pr-1">
                   {todaySessions.map((session) => (
                     <div
                       key={session.id}
-                      className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs"
+                      className="flex items-center justify-between gap-2 py-2 text-xs first:pt-1 last:pb-0"
                     >
                       <span className="truncate font-medium">
                         {session.taskTitleSnapshot ?? 'Tập trung tự do'}
                       </span>
-                      <span className="shrink-0 text-muted-foreground tabular-nums">
+                      <span className="shrink-0 font-mono text-muted-foreground tabular-nums">
                         {session.actualMinutes}p •{' '}
                         {new Date(session.completedAt).toLocaleTimeString('vi-VN', {
                           hour: '2-digit',
@@ -483,9 +440,12 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
                   ))}
                 </div>
               ) : (
-                <p className="py-3 text-xs text-muted-foreground">
-                  Chưa có phiên hoàn thành nào hôm nay. Chọn 1 task và nhấn Bắt đầu nhé!
-                </p>
+                <EmptyState
+                  compact
+                  icon={Timer}
+                  title="Chưa có phiên hoàn thành hôm nay"
+                  description="Chọn 1 task và bấm Bắt đầu để ghi nhận phiên đầu tiên."
+                />
               )}
             </CardContent>
           </Card>

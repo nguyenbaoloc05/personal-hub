@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { EmptyState } from '@/components/ui/empty-state'
 import type { AiTool } from '@/db/types'
 import { useData } from '@/store/DataContext'
 import { formatCooldownCountdown, getNextMidnightTimestamp } from './tokenUtils'
@@ -38,7 +39,6 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
     return () => window.clearInterval(id)
   }, [])
 
-  // Automatically flip expired cooldown tools back to Ready in IndexedDB
   React.useEffect(() => {
     for (const tool of tools) {
       if (
@@ -101,14 +101,14 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
       <CardHeader className="pb-3 flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <div className="flex items-center gap-2">
           <Bot className="size-4 text-muted-foreground" />
-          <CardTitle className="text-sm">AI Quota &amp; Cooldown Tracker</CardTitle>
+          <CardTitle>AI Quota &amp; Cooldown Tracker</CardTitle>
         </div>
         <Button
           type="button"
           size="sm"
-          variant="secondary"
+          variant="ghost"
           onClick={() => setAdding((prev) => !prev)}
-          className="h-7 gap-1 px-2.5 text-xs"
+          className="h-7 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
         >
           <Plus className="size-3.5" />
           Thêm AI
@@ -117,10 +117,7 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
 
       <CardContent className="space-y-3">
         {adding && (
-          <form
-            onSubmit={handleAddTool}
-            className="space-y-2 rounded-lg border border-border bg-muted/25 p-3"
-          >
+          <form onSubmit={handleAddTool} className="space-y-2.5 rounded-lg bg-muted/40 p-3">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Input
                 value={newName}
@@ -155,7 +152,7 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
         )}
 
         {sortedTools.length > 0 ? (
-          <div className="space-y-2.5">
+          <div className="divide-y divide-border/60">
             {sortedTools.map((tool) => {
               const isCooldown =
                 tool.status === 'cooldown' &&
@@ -168,16 +165,9 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
                   key={tool.id}
                   data-testid={`ai-tool-card-${tool.name.toLowerCase().replace(/\s+/g, '-')}`}
                   data-status={isCooldown ? 'cooldown' : tool.status}
-                  className={cn(
-                    'rounded-xl border p-3.5 transition-colors space-y-3',
-                    isCooldown
-                      ? 'border-amber-500/35 bg-amber-500/[0.04]'
-                      : tool.status === 'low'
-                        ? 'border-amber-500/25 bg-card'
-                        : 'border-border bg-background/60',
-                  )}
+                  className="py-4 first:pt-2 last:pb-1 space-y-3"
                 >
-                  {/* Top Row: Name + Status + Delete */}
+                  {/* Top Row */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -188,30 +178,30 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
                               ? 'bg-amber-500 animate-pulse'
                               : tool.status === 'low'
                                 ? 'bg-yellow-500'
-                                : 'bg-emerald-500',
+                                : 'bg-primary',
                           )}
                         />
                         <h3 className="text-sm font-semibold truncate">{tool.name}</h3>
                         {isCooldown ? (
                           <Badge
                             variant="outline"
-                            className="border-amber-500/40 bg-amber-500/15 font-mono text-[10px] uppercase text-amber-600 dark:text-amber-300"
+                            className="border-amber-500/40 bg-amber-500/10 font-mono text-[10px] uppercase text-amber-600 dark:text-amber-300"
                           >
-                            COOLDOWN
+                            Cooldown
                           </Badge>
                         ) : tool.status === 'low' ? (
                           <Badge
                             variant="outline"
-                            className="border-yellow-500/40 bg-yellow-500/15 font-mono text-[10px] uppercase text-yellow-700 dark:text-yellow-300"
+                            className="border-yellow-500/40 bg-yellow-500/10 font-mono text-[10px] uppercase text-yellow-700 dark:text-yellow-300"
                           >
-                            LOW QUOTA
+                            Low Quota
                           </Badge>
                         ) : (
                           <Badge
                             variant="outline"
-                            className="border-emerald-500/35 bg-emerald-500/10 font-mono text-[10px] uppercase text-emerald-600 dark:text-emerald-400"
+                            className="border-primary/35 bg-primary/10 font-mono text-[10px] uppercase text-primary"
                           >
-                            READY
+                            Ready
                           </Badge>
                         )}
                       </div>
@@ -230,11 +220,10 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
                             void setAiToolStatus(tool.id, tool.status === 'low' ? 'ready' : 'low')
                           }
                           className="h-7 px-2 font-mono text-[10px] text-muted-foreground hover:text-foreground"
-                          title="Chuyển trạng thái Ready / Low"
                         >
                           {tool.status === 'low' ? (
                             <>
-                              <CheckCircle2 className="size-3 text-emerald-500" />
+                              <CheckCircle2 className="size-3 text-primary" />
                               Ready
                             </>
                           ) : (
@@ -258,9 +247,9 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
                     </div>
                   </div>
 
-                  {/* Live Countdown Display when Cooldown */}
+                  {/* Clean Inline Countdown Strip (no bordered box-in-box) */}
                   {isCooldown && tool.cooldownUntil && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-background/80 px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-500/[0.08] px-3 py-2">
                       <div className="flex items-center gap-2">
                         <Clock className="size-3.5 text-amber-500" />
                         <span
@@ -284,7 +273,7 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
                         <Button
                           type="button"
                           size="sm"
-                          variant="outline"
+                          variant="ghost"
                           onClick={() => void setAiToolStatus(tool.id, 'ready')}
                           className="h-6 gap-1 px-2 font-mono text-[10px]"
                         >
@@ -297,8 +286,8 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
 
                   {/* Quick Cooldown Trigger Row */}
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                      Bắt đầu hồi:
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/80">
+                      Bắt đầu hồi
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Button
@@ -335,9 +324,12 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
             })}
           </div>
         ) : (
-          <p className="rounded-lg border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
-            Chưa có công cụ AI nào. Nhấn &ldquo;Thêm AI&rdquo; để theo dõi quota &amp; cooldown.
-          </p>
+          <EmptyState
+            compact
+            icon={Bot}
+            title="Chưa có công cụ AI nào"
+            description="Nhấn Thêm AI để theo dõi hạn mức & thời gian hồi quota."
+          />
         )}
       </CardContent>
     </Card>
