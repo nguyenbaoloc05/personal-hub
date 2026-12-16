@@ -82,7 +82,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
     } else if (state.status === 'paused') {
       document.title = `Tạm dừng ${formatClock(displayRemainingMs)} — Personal Hub`
     } else {
-      document.title = 'Personal Productivity Hub'
+      document.title = 'Personal Hub — Engineer Command Center'
     }
   }, [state.status, state.phase, displayRemainingMs])
 

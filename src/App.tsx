@@ -9,15 +9,34 @@ import { AuthView } from '@/features/auth/AuthView'
 import { useData } from '@/store/DataContext'
 import { getTodayKey } from '@/lib/date'
 import { isTaskInFilter } from '@/features/todo/taskUtils'
-import { TodoView } from '@/features/todo/TodoView'
 import { QuickCaptureDialog } from '@/features/todo/QuickCaptureDialog'
 import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
-import { PomodoroView } from '@/features/pomodoro/PomodoroView'
 import { FocusModeOverlay } from '@/features/pomodoro/FocusModeOverlay'
-import { StudyView } from '@/features/study/StudyView'
-import { SettingsView } from '@/features/settings/SettingsView'
 import { CommandCenterView } from '@/features/command-center/CommandCenterView'
-import { AiWorkbenchView } from '@/features/ai-workbench/AiWorkbenchView'
+
+const TodoView = React.lazy(() =>
+  import('@/features/todo/TodoView').then((m) => ({ default: m.TodoView })),
+)
+const PomodoroView = React.lazy(() =>
+  import('@/features/pomodoro/PomodoroView').then((m) => ({ default: m.PomodoroView })),
+)
+const StudyView = React.lazy(() =>
+  import('@/features/study/StudyView').then((m) => ({ default: m.StudyView })),
+)
+const AiWorkbenchView = React.lazy(() =>
+  import('@/features/ai-workbench/AiWorkbenchView').then((m) => ({ default: m.AiWorkbenchView })),
+)
+const SettingsView = React.lazy(() =>
+  import('@/features/settings/SettingsView').then((m) => ({ default: m.SettingsView })),
+)
+
+function ViewFallback() {
+  return (
+    <div className="flex items-center justify-center py-16 font-mono text-xs uppercase tracking-widest text-muted-foreground">
+      LOADING MODULE...
+    </div>
+  )
+}
 
 function AuthenticatedWorkspace() {
   const { username, signOut } = useAuth()
@@ -73,7 +92,7 @@ function AuthenticatedWorkspace() {
 
   // Global keyboard shortcuts:
   // - Ctrl+K: Quick Capture & Command Palette
-  // - Alt+1..Alt+4: Quick Launch first 4 Work Zone links in new tab
+  // - Alt+1..Alt+9: Quick Launch first 9 Work Zone links in new tab
   // - 1..6: Switch main tabs (when not typing in inputs)
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -85,9 +104,9 @@ function AuthenticatedWorkspace() {
 
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
         const digit =
-          e.key >= '1' && e.key <= '4'
+          e.key >= '1' && e.key <= '9'
             ? e.key
-            : e.code.startsWith('Digit')
+            : e.code.startsWith('Digit') && e.code.slice(5) >= '1' && e.code.slice(5) <= '9'
               ? e.code.slice(5)
               : null
         if (digit) {
@@ -184,7 +203,7 @@ function AuthenticatedWorkspace() {
           </p>
         </div>
       ) : (
-        <>
+        <React.Suspense fallback={<ViewFallback />}>
           {activeTab === 'dashboard' && (
             <CommandCenterView
               tasks={tasks}
@@ -235,7 +254,7 @@ function AuthenticatedWorkspace() {
               aiToolCount={aiTools.length}
             />
           )}
-        </>
+        </React.Suspense>
       )}
 
       <QuickCaptureDialog

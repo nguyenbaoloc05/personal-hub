@@ -1,23 +1,18 @@
 import * as React from 'react'
 import {
-  BookOpen,
-  Bot,
   ExternalLink,
-  Globe,
   Lock,
-  Mail,
-  PlayCircle,
+  Plus,
   SlidersHorizontal,
-  Sparkles,
   Terminal,
   Unlock,
-  Users,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { BREAK_ACCENT_PALETTE, WORK_ACCENT_PALETTE } from './launchConfig'
 import { LaunchLinksDialog } from './LaunchLinksDialog'
+import { SiteFavicon } from './SiteFavicon'
 import { useData } from '@/store/DataContext'
 import type { PomodoroPhase, PomodoroStatus } from '@/db/types'
 import { cn } from '@/lib/utils'
@@ -27,28 +22,6 @@ interface QuickLaunchDockProps {
   pomodoroPhase: PomodoroPhase
 }
 
-const KNOWN_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  blackboard: BookOpen,
-  gmail: Mail,
-  chatgpt: Bot,
-  gemini: Sparkles,
-  youtube: PlayCircle,
-  facebook: Users,
-}
-
-function getIconForLink(id: string, name: string): React.ComponentType<{ className?: string }> {
-  const byId = KNOWN_ICONS[id.toLowerCase()]
-  if (byId) return byId
-  const lower = name.toLowerCase()
-  if (lower.includes('mail')) return Mail
-  if (lower.includes('gpt')) return Bot
-  if (lower.includes('gemini')) return Sparkles
-  if (lower.includes('youtube')) return PlayCircle
-  if (lower.includes('facebook')) return Users
-  if (lower.includes('blackboard') || lower.includes('learn')) return BookOpen
-  return Globe
-}
-
 export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDockProps) {
   const { settings } = useData()
   const [editOpen, setEditOpen] = React.useState(false)
@@ -56,6 +29,7 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
   const isBreakLocked = pomodoroStatus === 'running' && pomodoroPhase === 'focus'
   const workLinks = settings.workLinks
   const breakLinks = settings.breakLinks
+  const activeShortcutCount = Math.min(9, workLinks.length)
 
   return (
     <Card>
@@ -67,17 +41,20 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
         <div className="flex items-center gap-2">
           <span className="hidden sm:inline font-mono text-[11px] text-muted-foreground">
             Work: <kbd className="rounded border border-border bg-muted px-1 py-0.5">Alt+1</kbd>–
-            <kbd className="rounded border border-border bg-muted px-1 py-0.5">Alt+4</kbd>
+            <kbd className="rounded border border-border bg-muted px-1 py-0.5">
+              Alt+{Math.max(1, activeShortcutCount)}
+            </kbd>
           </span>
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="secondary"
             onClick={() => setEditOpen(true)}
-            className="h-7 gap-1.5 px-2 font-mono text-[11px]"
+            data-testid="dock-customize-btn"
+            className="h-7 gap-1.5 px-2.5 font-mono text-[11px]"
           >
             <SlidersHorizontal className="size-3" />
-            Tùy chỉnh
+            <span>Customize / + Add Link</span>
           </Button>
         </div>
       </CardHeader>
@@ -90,16 +67,15 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
               WORK ZONE // ALWAYS READY
             </span>
             <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
-              {Math.min(4, workLinks.length)} SHORTCUTS
+              {activeShortcutCount > 0 ? `ALT+1..ALT+${activeShortcutCount}` : '0 LINKS'}
             </span>
           </div>
 
           {workLinks.length > 0 ? (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {workLinks.map((item, idx) => {
-                const Icon = getIconForLink(item.id, item.name)
                 const accent = WORK_ACCENT_PALETTE[idx % WORK_ACCENT_PALETTE.length]
-                const shortcut = idx < 4 ? `Alt+${idx + 1}` : null
+                const shortcut = idx < 9 ? `Alt+${idx + 1}` : null
                 return (
                   <a
                     key={item.id}
@@ -115,7 +91,7 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
                           accent,
                         )}
                       >
-                        <Icon className="size-4" />
+                        <SiteFavicon url={item.url} id={item.id} name={item.name} />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
@@ -137,9 +113,14 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
               })}
             </div>
           ) : (
-            <p className="rounded-lg border border-dashed border-border py-4 text-center text-xs text-muted-foreground">
-              Chưa có link Work nào. Nhấn &ldquo;Tùy chỉnh&rdquo; để thêm.
-            </p>
+            <button
+              type="button"
+              onClick={() => setEditOpen(true)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border py-4 text-xs text-muted-foreground hover:border-ring/50 hover:text-foreground transition-colors cursor-pointer"
+            >
+              <Plus className="size-3.5" />
+              Chưa có link Work nào — bấm để thêm link tắt
+            </button>
           )}
         </div>
 
@@ -183,7 +164,6 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
           {breakLinks.length > 0 ? (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {breakLinks.map((item, idx) => {
-                const Icon = getIconForLink(item.id, item.name)
                 const accent = BREAK_ACCENT_PALETTE[idx % BREAK_ACCENT_PALETTE.length]
                 if (isBreakLocked) {
                   return (
@@ -198,7 +178,7 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
-                          <Icon className="size-4" />
+                          <SiteFavicon url={item.url} id={item.id} name={item.name} muted />
                         </div>
                         <div className="min-w-0">
                           <div className="truncate text-sm font-medium text-muted-foreground">
@@ -230,7 +210,7 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
                           accent,
                         )}
                       >
-                        <Icon className="size-4" />
+                        <SiteFavicon url={item.url} id={item.id} name={item.name} />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
@@ -249,7 +229,7 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
             </div>
           ) : (
             <p className="py-3 text-center text-xs text-muted-foreground">
-              Chưa có link Break nào. Nhấn &ldquo;Tùy chỉnh&rdquo; để thêm.
+              Chưa có link Break nào. Bấm &ldquo;Customize / + Add Link&rdquo; để thêm.
             </p>
           )}
         </div>

@@ -622,7 +622,7 @@ export function SettingsView({
           <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
             {[
               { key: 'Ctrl + K', desc: 'Mở Quick Capture & Command Palette' },
-              { key: 'Alt + 1..4', desc: 'Mở nhanh 4 link đầu trong Work Zone' },
+              { key: 'Alt + 1..9', desc: 'Mở nhanh tối đa 9 link đầu trong Work Zone' },
               { key: '1–6', desc: 'Chuyển Command Center / Tasks / Pomodoro / Study / AI / Cài đặt' },
               { key: 'Space / F / Esc', desc: 'Chạy-dừng Pomodoro & bật/thoát Focus Mode' },
             ].map((item) => (

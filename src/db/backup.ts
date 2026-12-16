@@ -1,16 +1,12 @@
-import { APP_STATE_KEYS, db, getSettings } from './database'
 import {
   COURSE_COLORS,
   COURSE_TYPES,
-  DEFAULT_ACTIVE_POMODORO,
-  DEFAULT_AI_PROMPT_DRAFT,
   DEFAULT_SETTINGS,
   TASK_CATEGORIES,
   TASK_PRIORITIES,
   type AiPromptDraft,
   type AiTool,
   type AppSettings,
-  type BackupPayload,
   type Course,
   type PomodoroSession,
   type ScratchpadNote,
@@ -19,57 +15,6 @@ import {
 } from './types'
 
 export const BACKUP_SCHEMA_VERSION = 3
-
-export async function createBackupPayload(): Promise<BackupPayload> {
-  const [tasks, courses, pomodoroSessions, timeBlocks, scratchpadNotes, aiTools, draftRow, settings] =
-    await Promise.all([
-      db.tasks.toArray(),
-      db.courses.toArray(),
-      db.pomodoroSessions.toArray(),
-      db.timeBlocks.toArray(),
-      db.scratchpadNotes.toArray(),
-      db.aiTools.toArray(),
-      db.appState.get(APP_STATE_KEYS.AI_PROMPT_DRAFT),
-      getSettings(),
-    ])
-
-  const aiPromptDraft: AiPromptDraft =
-    draftRow && typeof draftRow.value === 'object' && draftRow.value !== null
-      ? { ...DEFAULT_AI_PROMPT_DRAFT, ...(draftRow.value as Partial<AiPromptDraft>) }
-      : { ...DEFAULT_AI_PROMPT_DRAFT }
-
-  return {
-    schemaVersion: BACKUP_SCHEMA_VERSION,
-    app: 'personal-productivity-hub',
-    exportedAt: new Date().toISOString(),
-    data: {
-      tasks,
-      courses,
-      pomodoroSessions,
-      timeBlocks,
-      scratchpadNotes,
-      aiTools,
-      aiPromptDraft,
-      settings,
-    },
-  }
-}
-
-export async function exportDataAsJsonFile(): Promise<void> {
-  const payload = await createBackupPayload()
-  const json = JSON.stringify(payload, null, 2)
-  const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const stamp = new Date().toISOString().slice(0, 10)
-
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `personal-hub-backup-${stamp}.json`
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -228,8 +173,7 @@ function sanitizeScratchpadNote(raw: unknown): ScratchpadNote | null {
 function sanitizeAiTool(raw: unknown): AiTool | null {
   if (!isObject(raw)) return null
   if (typeof raw.id !== 'string' || typeof raw.name !== 'string') return null
-  const status =
-    raw.status === 'low' || raw.status === 'cooldown' ? raw.status : 'ready'
+  const status = raw.status === 'low' || raw.status === 'cooldown' ? raw.status : 'ready'
   const now = Date.now()
   return {
     id: raw.id,
@@ -369,110 +313,4 @@ export function parseAndValidateBackup(jsonText: string): ParsedBackup {
     aiPromptDraft,
     settings,
   }
-}
-
-export async function importBackupData(
-  backup: ParsedBackup,
-  mode: 'merge' | 'replace',
-): Promise<{
-  tasks: number
-  courses: number
-  sessions: number
-  timeBlocks: number
-  scratchpadNotes: number
-  aiTools: number
-}> {
-  await db.transaction(
-    'rw',
-    [
-      db.tasks,
-      db.courses,
-      db.pomodoroSessions,
-      db.timeBlocks,
-      db.scratchpadNotes,
-      db.aiTools,
-      db.appState,
-    ],
-    async () => {
-      if (mode === 'replace') {
-        await db.tasks.clear()
-        await db.courses.clear()
-        await db.pomodoroSessions.clear()
-        await db.timeBlocks.clear()
-        await db.scratchpadNotes.clear()
-        if (backup.aiTools.length > 0) {
-          await db.aiTools.clear()
-        }
-        await db.appState.put({
-          key: APP_STATE_KEYS.ACTIVE_POMODORO,
-          value: { ...DEFAULT_ACTIVE_POMODORO },
-        })
-      }
-
-      if (backup.courses.length > 0) await db.courses.bulkPut(backup.courses)
-      if (backup.tasks.length > 0) await db.tasks.bulkPut(backup.tasks)
-      if (backup.pomodoroSessions.length > 0) {
-        await db.pomodoroSessions.bulkPut(backup.pomodoroSessions)
-      }
-      if (backup.timeBlocks.length > 0) await db.timeBlocks.bulkPut(backup.timeBlocks)
-      if (backup.scratchpadNotes.length > 0) {
-        await db.scratchpadNotes.bulkPut(backup.scratchpadNotes)
-      }
-      if (backup.aiTools.length > 0) {
-        await db.aiTools.bulkPut(backup.aiTools)
-        await db.appState.put({ key: APP_STATE_KEYS.AI_TOOLS_INITIALIZED, value: true })
-      }
-      if (backup.aiPromptDraft && mode === 'replace') {
-        await db.appState.put({
-          key: APP_STATE_KEYS.AI_PROMPT_DRAFT,
-          value: backup.aiPromptDraft,
-        })
-      }
-      if (backup.settings && mode === 'replace') {
-        await db.appState.put({
-          key: APP_STATE_KEYS.SETTINGS,
-          value: backup.settings,
-        })
-      }
-    },
-  )
-
-  return {
-    tasks: backup.tasks.length,
-    courses: backup.courses.length,
-    sessions: backup.pomodoroSessions.length,
-    timeBlocks: backup.timeBlocks.length,
-    scratchpadNotes: backup.scratchpadNotes.length,
-    aiTools: backup.aiTools.length,
-  }
-}
-
-export async function clearAllUserData(): Promise<void> {
-  await db.transaction(
-    'rw',
-    [
-      db.tasks,
-      db.courses,
-      db.pomodoroSessions,
-      db.timeBlocks,
-      db.scratchpadNotes,
-      db.aiTools,
-      db.appState,
-    ],
-    async () => {
-      await db.tasks.clear()
-      await db.courses.clear()
-      await db.pomodoroSessions.clear()
-      await db.timeBlocks.clear()
-      await db.scratchpadNotes.clear()
-      await db.appState.put({
-        key: APP_STATE_KEYS.ACTIVE_POMODORO,
-        value: { ...DEFAULT_ACTIVE_POMODORO },
-      })
-      await db.appState.put({
-        key: APP_STATE_KEYS.AI_PROMPT_DRAFT,
-        value: { ...DEFAULT_AI_PROMPT_DRAFT },
-      })
-    },
-  )
 }

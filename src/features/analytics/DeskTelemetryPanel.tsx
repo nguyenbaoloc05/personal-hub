@@ -170,23 +170,26 @@ export function DeskTelemetryPanel({
             data-testid="contribution-heatmap"
             className="overflow-x-auto pb-1"
           >
-            <div className="inline-flex min-w-full flex-col gap-1">
-              {/* Month Header Row */}
-              <div className="flex items-center gap-1 pl-7">
-                {telemetry.weeks.map((week) => (
-                  <div
-                    key={week.weekStartKey}
-                    className="w-4 shrink-0 sm:flex-1 sm:min-w-4 font-mono text-[10px] text-muted-foreground"
-                  >
-                    {week.monthLabel ?? ''}
-                  </div>
-                ))}
+            <div className="flex min-w-[260px] flex-col gap-1">
+              {/* Month Header Row — aligned identically with 12-col week grid */}
+              <div className="flex items-center gap-1.5">
+                <div className="w-5 shrink-0" aria-hidden="true" />
+                <div className="grid flex-1 grid-cols-12 gap-1">
+                  {telemetry.weeks.map((week) => (
+                    <div
+                      key={week.weekStartKey}
+                      className="font-mono text-[10px] text-muted-foreground truncate"
+                    >
+                      {week.monthLabel ?? ''}
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              {/* Grid Body: 7 day rows x 12 week columns */}
+              {/* Grid Body: 7 day rows x 12 equal week columns */}
               <div className="flex items-start gap-1.5">
                 {/* Weekday labels */}
-                <div className="grid grid-rows-7 gap-1 pt-0.5 w-5 shrink-0">
+                <div className="grid grid-rows-7 gap-1 w-5 shrink-0">
                   {ROW_LABELS.map((lbl, idx) => (
                     <span
                       key={idx}
@@ -197,7 +200,7 @@ export function DeskTelemetryPanel({
                   ))}
                 </div>
 
-                {/* 12 Week Columns */}
+                {/* 12 Equal Week Columns */}
                 <div className="grid flex-1 grid-cols-12 gap-1">
                   {telemetry.weeks.map((week) => (
                     <div key={week.weekStartKey} className="grid grid-rows-7 gap-1">
@@ -216,7 +219,7 @@ export function DeskTelemetryPanel({
                                 }`
                           }
                           className={cn(
-                            'h-3.5 min-w-3.5 rounded-[3px] border transition-colors',
+                            'h-3.5 w-full rounded-[3px] border transition-colors',
                             cell.isFuture
                               ? 'border-transparent bg-muted/20 opacity-30'
                               : LEVEL_CLASSES[cell.level],

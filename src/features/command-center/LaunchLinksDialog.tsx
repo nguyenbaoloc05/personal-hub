@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { ArrowDown, ArrowUp, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Lock, Pencil, Plus, RotateCcw, Trash2, Unlock } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -15,12 +15,15 @@ import type { LaunchLink } from '@/db/types'
 import { useData } from '@/store/DataContext'
 import { useToast } from '@/components/ui/toast'
 import { DEFAULT_BREAK_LINKS, DEFAULT_WORK_LINKS } from './launchConfig'
+import { SiteFavicon } from './SiteFavicon'
 import { cn, createId } from '@/lib/utils'
 
 interface LaunchLinksDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
+
+type DockZone = 'work' | 'break'
 
 function normalizeUrl(raw: string): string {
   const trimmed = raw.trim()
@@ -33,42 +36,38 @@ export function LaunchLinksDialog({ open, onOpenChange }: LaunchLinksDialogProps
   const { settings, patchSettings } = useData()
   const { toast } = useToast()
 
-  const [zone, setZone] = React.useState<'work' | 'break'>('work')
+  const [listTab, setListTab] = React.useState<DockZone>('work')
   const [editingId, setEditingId] = React.useState<string | null>(null)
+  const [editingOriginZone, setEditingOriginZone] = React.useState<DockZone | null>(null)
+  const [formZone, setFormZone] = React.useState<DockZone>('work')
   const [name, setName] = React.useState('')
   const [subtitle, setSubtitle] = React.useState('')
   const [url, setUrl] = React.useState('')
   const [error, setError] = React.useState<string | null>(null)
 
-  const currentLinks = zone === 'work' ? settings.workLinks : settings.breakLinks
+  const currentLinks = listTab === 'work' ? settings.workLinks : settings.breakLinks
 
-  const resetForm = () => {
+  const resetForm = React.useCallback((targetZone: DockZone) => {
     setEditingId(null)
+    setEditingOriginZone(null)
+    setFormZone(targetZone)
     setName('')
     setSubtitle('')
     setUrl('')
     setError(null)
-  }
+  }, [])
 
   React.useEffect(() => {
     if (!open) return
-    resetForm()
-  }, [open, zone])
-
-  const saveZoneLinks = async (nextLinks: LaunchLink[]) => {
-    if (zone === 'work') {
-      await patchSettings({ workLinks: nextLinks })
-    } else {
-      await patchSettings({ breakLinks: nextLinks })
-    }
-  }
+    resetForm(listTab)
+  }, [open, resetForm, listTab])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     const cleanName = name.trim()
     const cleanUrl = normalizeUrl(url)
     if (!cleanName || !cleanUrl) {
-      setError('Vui lòng nhập đầy đủ tên và đường dẫn URL.')
+      setError('Vui lòng nhập đầy đủ tên hiển thị và đường dẫn URL.')
       return
     }
     try {
@@ -85,30 +84,57 @@ export function LaunchLinksDialog({ open, onOpenChange }: LaunchLinksDialogProps
       url: cleanUrl,
     }
 
-    const nextLinks = editingId
-      ? currentLinks.map((item) => (item.id === editingId ? nextItem : item))
-      : [...currentLinks, nextItem]
+    let nextWork = [...settings.workLinks]
+    let nextBreak = [...settings.breakLinks]
 
-    await saveZoneLinks(nextLinks)
+    if (editingId && editingOriginZone) {
+      if (editingOriginZone === formZone) {
+        if (formZone === 'work') {
+          nextWork = nextWork.map((item) => (item.id === editingId ? nextItem : item))
+        } else {
+          nextBreak = nextBreak.map((item) => (item.id === editingId ? nextItem : item))
+        }
+      } else {
+        // Move link across Work <-> Break Zone cleanly
+        if (editingOriginZone === 'work') {
+          nextWork = nextWork.filter((item) => item.id !== editingId)
+          nextBreak = [...nextBreak, nextItem]
+        } else {
+          nextBreak = nextBreak.filter((item) => item.id !== editingId)
+          nextWork = [...nextWork, nextItem]
+        }
+      }
+    } else {
+      if (formZone === 'work') nextWork = [...nextWork, nextItem]
+      else nextBreak = [...nextBreak, nextItem]
+    }
+
+    await patchSettings({ workLinks: nextWork, breakLinks: nextBreak })
+    setListTab(formZone)
     toast({
-      title: editingId ? 'Đã cập nhật phím tắt Dock' : 'Đã thêm link vào Quick Launch Dock',
+      title: editingId ? 'Đã cập nhật link trên Dock' : 'Đã thêm link vào Quick Launch Dock',
       variant: 'success',
     })
-    resetForm()
+    resetForm(formZone)
   }
 
-  const handleEdit = (item: LaunchLink) => {
+  const handleEdit = (item: LaunchLink, originZone: DockZone) => {
     setEditingId(item.id)
+    setEditingOriginZone(originZone)
+    setFormZone(originZone)
     setName(item.name)
     setSubtitle(item.subtitle)
     setUrl(item.url)
     setError(null)
   }
 
-  const handleDelete = async (id: string) => {
-    const nextLinks = currentLinks.filter((item) => item.id !== id)
-    await saveZoneLinks(nextLinks)
-    if (editingId === id) resetForm()
+  const handleDelete = async (id: string, zone: DockZone) => {
+    if (zone === 'work') {
+      await patchSettings({ workLinks: settings.workLinks.filter((item) => item.id !== id) })
+    } else {
+      await patchSettings({ breakLinks: settings.breakLinks.filter((item) => item.id !== id) })
+    }
+    if (editingId === id) resetForm(zone)
     toast({ title: 'Đã xóa link khỏi Dock' })
   }
 
@@ -118,60 +144,36 @@ export function LaunchLinksDialog({ open, onOpenChange }: LaunchLinksDialogProps
     const copy = [...currentLinks]
     const [moved] = copy.splice(index, 1)
     copy.splice(target, 0, moved)
-    await saveZoneLinks(copy)
+    if (listTab === 'work') {
+      await patchSettings({ workLinks: copy })
+    } else {
+      await patchSettings({ breakLinks: copy })
+    }
   }
 
   const handleResetDefaults = async () => {
-    await saveZoneLinks(
-      zone === 'work'
-        ? DEFAULT_WORK_LINKS.map((l) => ({ ...l }))
-        : DEFAULT_BREAK_LINKS.map((l) => ({ ...l })),
-    )
-    resetForm()
-    toast({ title: 'Đã khôi phục bộ link mặc định', variant: 'success' })
+    if (listTab === 'work') {
+      await patchSettings({ workLinks: DEFAULT_WORK_LINKS.map((l) => ({ ...l })) })
+    } else {
+      await patchSettings({ breakLinks: DEFAULT_BREAK_LINKS.map((l) => ({ ...l })) })
+    }
+    resetForm(listTab)
+    toast({ title: 'Đã khôi phục bộ link mặc định cho vùng này', variant: 'success' })
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Tùy chỉnh Quick Launch Dock</DialogTitle>
+          <DialogTitle>Customize Quick Launch Dock</DialogTitle>
           <DialogDescription>
-            Mỗi tài khoản lưu bộ link riêng trong Supabase. 4 link đầu của Work Zone tự động nhận
-            phím tắt Alt+1 đến Alt+4.
+            Thêm, sửa, xóa và sắp xếp link riêng cho tài khoản của bạn. Tối đa 9 link đầu trong
+            Work Zone tự động nhận phím tắt Alt+1 đến Alt+9.
           </DialogDescription>
         </DialogHeader>
 
-        {/* Zone Switcher */}
-        <div className="grid grid-cols-2 rounded-lg bg-muted p-1">
-          <button
-            type="button"
-            onClick={() => setZone('work')}
-            className={cn(
-              'rounded-md py-1.5 text-xs font-medium transition-all cursor-pointer',
-              zone === 'work'
-                ? 'bg-background text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            Work Zone ({settings.workLinks.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setZone('break')}
-            className={cn(
-              'rounded-md py-1.5 text-xs font-medium transition-all cursor-pointer',
-              zone === 'break'
-                ? 'bg-background text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            Break Zone ({settings.breakLinks.length})
-          </button>
-        </div>
-
         {/* Add / Edit Form */}
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="dock-name" className="text-xs">
@@ -182,9 +184,62 @@ export function LaunchLinksDialog({ open, onOpenChange }: LaunchLinksDialogProps
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="VD: GitHub, Notion..."
-                className="h-8 text-xs"
+                className="h-8 bg-background text-xs"
               />
             </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">Phân loại vùng</Label>
+              <div className="grid grid-cols-2 gap-1 rounded-md border border-input bg-background p-0.5 h-8">
+                <button
+                  type="button"
+                  onClick={() => setFormZone('work')}
+                  className={cn(
+                    'inline-flex items-center justify-center gap-1 rounded text-[11px] font-medium transition-colors cursor-pointer',
+                    formZone === 'work'
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <Unlock className="size-3" />
+                  Work
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormZone('break')}
+                  className={cn(
+                    'inline-flex items-center justify-center gap-1 rounded text-[11px] font-medium transition-colors cursor-pointer',
+                    formZone === 'break'
+                      ? 'bg-amber-500 text-zinc-950'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <Lock className="size-3" />
+                  Break Zone
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="dock-url" className="text-xs">
+                URL (tự lấy favicon theo domain)
+              </Label>
+              <div className="flex items-center gap-2">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-md border border-input bg-background">
+                  <SiteFavicon url={url} name={name || 'link'} />
+                </div>
+                <Input
+                  id="dock-url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://github.com"
+                  className="h-8 bg-background font-mono text-xs"
+                />
+              </div>
+            </div>
+
             <div className="space-y-1">
               <Label htmlFor="dock-subtitle" className="text-xs">
                 Mô tả ngắn (tùy chọn)
@@ -194,27 +249,14 @@ export function LaunchLinksDialog({ open, onOpenChange }: LaunchLinksDialogProps
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
                 placeholder="VD: Kho mã nguồn & PR"
-                className="h-8 text-xs"
+                className="h-8 bg-background text-xs"
               />
             </div>
           </div>
 
-          <div className="space-y-1">
-            <Label htmlFor="dock-url" className="text-xs">
-              URL
-            </Label>
-            <Input
-              id="dock-url"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://..."
-              className="h-8 font-mono text-xs"
-            />
-          </div>
-
           {error && <p className="text-xs text-destructive">{error}</p>}
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 pt-0.5">
             <Button
               type="button"
               size="sm"
@@ -223,18 +265,24 @@ export function LaunchLinksDialog({ open, onOpenChange }: LaunchLinksDialogProps
               className="h-7 gap-1 px-2 text-xs text-muted-foreground"
             >
               <RotateCcw className="size-3" />
-              Mặc định
+              Khôi phục mặc định
             </Button>
 
             <div className="flex items-center gap-1.5">
               {editingId && (
-                <Button type="button" size="sm" variant="ghost" onClick={resetForm} className="h-7 text-xs">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => resetForm(listTab)}
+                  className="h-7 text-xs"
+                >
                   Hủy sửa
                 </Button>
               )}
               <Button type="submit" size="sm" className="h-7 gap-1 px-3 text-xs">
                 <Plus className="size-3.5" />
-                {editingId ? 'Lưu link' : 'Thêm link'}
+                {editingId ? 'Lưu cập nhật' : 'Thêm link'}
               </Button>
             </div>
           </div>
@@ -242,8 +290,36 @@ export function LaunchLinksDialog({ open, onOpenChange }: LaunchLinksDialogProps
 
         <Separator />
 
+        {/* List Zone Switcher */}
+        <div className="grid grid-cols-2 rounded-lg bg-muted p-1">
+          <button
+            type="button"
+            onClick={() => setListTab('work')}
+            className={cn(
+              'rounded-md py-1.5 text-xs font-medium transition-all cursor-pointer',
+              listTab === 'work'
+                ? 'bg-background text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            Work Zone ({settings.workLinks.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setListTab('break')}
+            className={cn(
+              'rounded-md py-1.5 text-xs font-medium transition-all cursor-pointer',
+              listTab === 'break'
+                ? 'bg-background text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            Break Zone ({settings.breakLinks.length})
+          </button>
+        </div>
+
         {/* Existing Links */}
-        <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+        <div className="max-h-52 space-y-1.5 overflow-y-auto pr-1">
           {currentLinks.length > 0 ? (
             currentLinks.map((item, idx) => (
               <div
@@ -253,18 +329,23 @@ export function LaunchLinksDialog({ open, onOpenChange }: LaunchLinksDialogProps
                   editingId === item.id && 'ring-1 ring-ring',
                 )}
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    {zone === 'work' && idx < 4 && (
-                      <kbd className="rounded border border-border bg-background px-1 py-0.2 font-mono text-[10px]">
-                        Alt+{idx + 1}
-                      </kbd>
-                    )}
-                    <span className="truncate font-medium">{item.name}</span>
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-background">
+                    <SiteFavicon url={item.url} id={item.id} name={item.name} />
                   </div>
-                  <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
-                    {item.url}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      {listTab === 'work' && idx < 9 && (
+                        <kbd className="rounded border border-border bg-background px-1 py-0.2 font-mono text-[10px]">
+                          Alt+{idx + 1}
+                        </kbd>
+                      )}
+                      <span className="truncate font-medium">{item.name}</span>
+                    </div>
+                    <p className="mt-0.5 truncate font-mono text-[10px] text-muted-foreground">
+                      {item.url}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-0.5 shrink-0">
@@ -294,7 +375,7 @@ export function LaunchLinksDialog({ open, onOpenChange }: LaunchLinksDialogProps
                     type="button"
                     size="icon-sm"
                     variant="ghost"
-                    onClick={() => handleEdit(item)}
+                    onClick={() => handleEdit(item, listTab)}
                     className="size-6"
                     aria-label={`Sửa ${item.name}`}
                   >
@@ -304,7 +385,7 @@ export function LaunchLinksDialog({ open, onOpenChange }: LaunchLinksDialogProps
                     type="button"
                     size="icon-sm"
                     variant="ghost"
-                    onClick={() => void handleDelete(item.id)}
+                    onClick={() => void handleDelete(item.id, listTab)}
                     className="size-6 hover:text-destructive"
                     aria-label={`Xóa ${item.name}`}
                   >

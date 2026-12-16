@@ -386,8 +386,11 @@ export async function fetchAllUserData(userId: string): Promise<HydratedUserData
     (settingsRes.data as Record<string, unknown> | null) ?? null,
   )
 
-  // Initialize user_settings row & default AI tools for a fresh account
-  let needsSettingsUpsert = !settingsRes.data
+  // Initialize user_settings row, first-time default links & default AI tools for a fresh account
+  let needsSettingsUpsert =
+    !settingsRes.data ||
+    (settingsRes.data as Record<string, unknown>).work_links === null ||
+    (settingsRes.data as Record<string, unknown>).break_links === null
   if (!mappedSettings.aiToolsInitialized && aiTools.length === 0) {
     const now = Date.now()
     const defaults: AiTool[] = DEFAULT_AI_TOOL_SEEDS.map((item, idx) => ({
