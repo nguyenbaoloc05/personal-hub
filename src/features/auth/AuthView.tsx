@@ -170,7 +170,7 @@ export function AuthView() {
                   data-testid="auth-username-input"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="vd: bao_loc05"
+                  placeholder="vd: engineer_01"
                   autoComplete="username"
                   autoFocus
                   className="font-mono"
