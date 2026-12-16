@@ -2,7 +2,7 @@
 -- Personal Productivity Hub — Supabase Multi-User Schema & RLS
 -- Run this script once in Supabase SQL Editor.
 -- Also disable "Confirm email" under Authentication -> Providers -> Email
--- so username-based accounts (username@personal-hub.local) can sign in immediately.
+-- so username-based accounts (username@personalhub.app) can sign in immediately.
 -- ============================================================================
 
 create extension if not exists pgcrypto;

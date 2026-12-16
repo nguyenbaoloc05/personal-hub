@@ -30,7 +30,7 @@ export function validatePassword(raw: string): string | null {
 }
 
 function usernameToSyntheticEmail(username: string): string {
-  return `${normalizeUsername(username)}@personal-hub.local`
+  return `${normalizeUsername(username)}@personalhub.app`
 }
 
 interface AuthContextValue {
