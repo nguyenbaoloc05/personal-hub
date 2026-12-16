@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import type { AiTool } from '@/db/types'
 import { useData } from '@/store/DataContext'
 import { formatCooldownCountdown, getNextMidnightTimestamp } from './tokenUtils'
+import { sendDesktopNotification } from '@/lib/sound'
 import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 
@@ -48,12 +49,23 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
         !expiringIdsRef.current.has(tool.id)
       ) {
         expiringIdsRef.current.add(tool.id)
-        void setAiToolStatus(tool.id, 'ready').finally(() => {
-          expiringIdsRef.current.delete(tool.id)
-        })
+        void setAiToolStatus(tool.id, 'ready')
+          .then(() => {
+            sendDesktopNotification(
+              `${tool.name} đã hồi quota!`,
+              'Công cụ AI này đã tự động chuyển sang trạng thái Ready.',
+            )
+            toast({
+              title: `${tool.name} đã hồi quota (Ready)`,
+              variant: 'success',
+            })
+          })
+          .finally(() => {
+            expiringIdsRef.current.delete(tool.id)
+          })
       }
     }
-  }, [tools, now, setAiToolStatus])
+  }, [tools, now, setAiToolStatus, toast])
 
   const sortedTools = React.useMemo(
     () => [...tools].sort((a, b) => a.createdAt - b.createdAt),
@@ -70,14 +82,21 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
     toast({ title: `Đã thêm ${created.name}`, variant: 'success' })
   }
 
-  const handleStartCooldown = async (tool: AiTool, preset: '3h' | '5h' | 'midnight') => {
+  const handleStartCooldown = async (
+    tool: AiTool,
+    preset: '1h' | '2h' | '3h' | '5h' | 'midnight',
+  ) => {
     const current = Date.now()
+    const hoursMap: Record<'1h' | '2h' | '3h' | '5h', number> = {
+      '1h': 1,
+      '2h': 2,
+      '3h': 3,
+      '5h': 5,
+    }
     const target =
-      preset === '3h'
-        ? current + 3 * 3_600_000
-        : preset === '5h'
-          ? current + 5 * 3_600_000
-          : getNextMidnightTimestamp(new Date(current))
+      preset === 'midnight'
+        ? getNextMidnightTimestamp(new Date(current))
+        : current + hoursMap[preset] * 3_600_000
     const label = preset === 'midnight' ? 'Reset 00:00' : preset
 
     setNow(current)
@@ -290,24 +309,18 @@ export function AiQuotaTracker({ tools }: AiQuotaTrackerProps) {
                       Bắt đầu hồi
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void handleStartCooldown(tool, '3h')}
-                        className="h-7 px-2.5 font-mono text-[11px]"
-                      >
-                        3h
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void handleStartCooldown(tool, '5h')}
-                        className="h-7 px-2.5 font-mono text-[11px]"
-                      >
-                        5h
-                      </Button>
+                      {(['1h', '2h', '3h', '5h'] as const).map((preset) => (
+                        <Button
+                          key={preset}
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void handleStartCooldown(tool, preset)}
+                          className="h-7 px-2 font-mono text-[11px]"
+                        >
+                          {preset}
+                        </Button>
+                      ))}
                       <Button
                         type="button"
                         size="sm"

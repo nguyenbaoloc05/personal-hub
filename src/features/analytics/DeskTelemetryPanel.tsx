@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Activity, Flame, Plus, Trophy } from 'lucide-react'
+import { Activity, Flame, Plus, Trophy, X } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
@@ -34,11 +34,38 @@ export function DeskTelemetryPanel({
 }: DeskTelemetryPanelProps) {
   const { settings } = useData()
   const [manualOpen, setManualOpen] = React.useState(false)
+  const [selectedDateKey, setSelectedDateKey] = React.useState<string | null>(null)
 
   const telemetry = React.useMemo(
     () => computeDeskTelemetry(sessions, settings.dailyFocusGoalMinutes),
     [sessions, settings.dailyFocusGoalMinutes],
   )
+
+  const selectedDayInfo = React.useMemo(() => {
+    if (!selectedDateKey) return null
+    let displayDate = selectedDateKey
+    for (const week of telemetry.weeks) {
+      const found = week.days.find((d) => d.dateKey === selectedDateKey)
+      if (found) {
+        displayDate = found.displayDate
+        break
+      }
+    }
+    const daySessions = sessions.filter(
+      (s) => s.mode === 'focus' && s.dateKey === selectedDateKey,
+    )
+    const totalMinutes = daySessions.reduce((sum, s) => sum + s.actualMinutes, 0)
+    const taskNames = Array.from(
+      new Set(daySessions.map((s) => s.taskTitleSnapshot).filter((t): t is string => Boolean(t))),
+    ).slice(0, 3)
+    return {
+      dateKey: selectedDateKey,
+      displayDate,
+      totalMinutes,
+      count: daySessions.length,
+      taskNames,
+    }
+  }, [selectedDateKey, sessions, telemetry.weeks])
 
   const remainingToGoal = Math.max(0, telemetry.dailyGoalMinutes - telemetry.todayMinutes)
 
@@ -200,36 +227,81 @@ export function DeskTelemetryPanel({
                 <div className="grid flex-1 grid-cols-12 gap-1">
                   {telemetry.weeks.map((week) => (
                     <div key={week.weekStartKey} className="grid grid-rows-7 gap-1">
-                      {week.days.map((cell) => (
-                        <div
-                          key={cell.dateKey}
-                          data-date={cell.dateKey}
-                          data-level={cell.level}
-                          title={
-                            cell.isFuture
-                              ? `${cell.displayDate}`
-                              : `${cell.displayDate}: ${cell.minutes} phút${
-                                  cell.minutes >= telemetry.dailyGoalMinutes
-                                    ? ' • Đạt mục tiêu'
-                                    : ''
-                                }`
-                          }
-                          className={cn(
-                            'h-3.5 w-full rounded-[3px] border transition-colors',
-                            cell.isFuture
-                              ? 'border-transparent bg-muted/20 opacity-25'
-                              : LEVEL_CLASSES[cell.level],
-                            cell.isToday &&
-                              'ring-1 ring-foreground/80 ring-offset-1 ring-offset-card',
-                          )}
-                        />
-                      ))}
+                      {week.days.map((cell) => {
+                        const isSelected = selectedDateKey === cell.dateKey
+                        return (
+                          <button
+                            key={cell.dateKey}
+                            type="button"
+                            disabled={cell.isFuture}
+                            data-date={cell.dateKey}
+                            data-level={cell.level}
+                            onClick={() =>
+                              setSelectedDateKey((prev) =>
+                                prev === cell.dateKey ? null : cell.dateKey,
+                              )
+                            }
+                            title={
+                              cell.isFuture
+                                ? `${cell.displayDate}`
+                                : `${cell.displayDate}: ${cell.minutes} phút${
+                                    cell.minutes >= telemetry.dailyGoalMinutes
+                                      ? ' • Đạt mục tiêu'
+                                      : ''
+                                  }`
+                            }
+                            className={cn(
+                              'h-3.5 w-full rounded-[3px] border transition-all',
+                              cell.isFuture
+                                ? 'border-transparent bg-muted/20 opacity-25 cursor-default'
+                                : cn(LEVEL_CLASSES[cell.level], 'cursor-pointer hover:scale-110'),
+                              cell.isToday &&
+                                !isSelected &&
+                                'ring-1 ring-foreground/80 ring-offset-1 ring-offset-card',
+                              isSelected &&
+                                'ring-2 ring-[var(--accent-secondary)] ring-offset-1 ring-offset-card',
+                            )}
+                          />
+                        )
+                      })}
                     </div>
                   ))}
                 </div>
               </div>
             </div>
           </div>
+
+          {/* Interactive Selected Day Detail Strip */}
+          {selectedDayInfo && (
+            <div
+              data-testid="heatmap-day-inspector"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/45 px-3 py-2 text-xs"
+            >
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="font-mono font-semibold text-foreground tabular-nums">
+                  {selectedDayInfo.displayDate}
+                </span>
+                <span className="font-mono text-primary font-medium tabular-nums">
+                  {selectedDayInfo.totalMinutes} phút ({selectedDayInfo.count} phiên)
+                </span>
+                {selectedDayInfo.taskNames.length > 0 ? (
+                  <span className="truncate text-muted-foreground">
+                    • {selectedDayInfo.taskNames.join(', ')}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">• Chưa có phiên tập trung nào</span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDateKey(null)}
+                aria-label="Đóng chi tiết ngày"
+                className="rounded p-0.5 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          )}
         </div>
       </CardContent>
 

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { usePomodoro } from './PomodoroContext'
 import { PomodoroRing } from './PomodoroRing'
+import { AmbientSoundControl } from './AmbientSoundControl'
 import { useData } from '@/store/DataContext'
 import { cn } from '@/lib/utils'
 
@@ -24,6 +25,7 @@ export function FocusModeOverlay() {
     selectedTask,
     toggleStartPause,
     reset,
+    extendMinutes,
     completeNow,
     setFocusMode,
   } = usePomodoro()
@@ -137,16 +139,31 @@ export function FocusModeOverlay() {
             <RotateCcw className="size-4" />
           </Button>
           {state.status !== 'idle' && (
-            <Button
-              size="lg"
-              variant="secondary"
-              onClick={() => void completeNow()}
-              className="gap-1.5"
-            >
-              <CheckCircle2 className="size-4" />
-              {state.phase === 'focus' ? 'Hoàn tất phiên' : 'Xong nghỉ'}
-            </Button>
+            <>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => void extendMinutes(5)}
+                className="font-mono text-xs"
+                title="Gia hạn thêm 5 phút"
+              >
+                +5p
+              </Button>
+              <Button
+                size="lg"
+                variant="secondary"
+                onClick={() => void completeNow()}
+                className="gap-1.5"
+              >
+                <CheckCircle2 className="size-4" />
+                {state.phase === 'focus' ? 'Hoàn tất phiên' : 'Xong nghỉ'}
+              </Button>
+            </>
           )}
+        </div>
+
+        <div className="mt-7 w-full max-w-md rounded-xl border border-border/70 bg-card/70 px-4 py-3 backdrop-blur-md">
+          <AmbientSoundControl compact showNotificationToggle={false} />
         </div>
       </div>
 

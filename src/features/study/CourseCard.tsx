@@ -107,7 +107,7 @@ export function CourseCard({
           </Badge>
 
           <Badge variant="secondary" className="gap-1 font-normal tabular-nums">
-            <Timer className="size-3 text-emerald-500" />
+            <Timer className="size-3 text-primary" />
             {formatMinutesHuman(focusMinutes)} tập trung
           </Badge>
         </div>

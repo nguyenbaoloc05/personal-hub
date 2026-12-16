@@ -28,6 +28,7 @@ import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
 import { isTaskInFilter, PRIORITY_META, sortTasks } from '@/features/todo/taskUtils'
 import { formatClock, getCountdownInfo, getTodayKey } from '@/lib/date'
 import { NowNextHud } from './NowNextHud'
+import { DailyBriefingBar } from './DailyBriefingBar'
 import { QuickLaunchDock } from './QuickLaunchDock'
 import { QuickScratchpad } from './QuickScratchpad'
 import { DeskTelemetryPanel } from '@/features/analytics/DeskTelemetryPanel'
@@ -85,6 +86,9 @@ export function CommandCenterView({
 
   return (
     <div className="space-y-5">
+      {/* 0. Daily Focus Briefing */}
+      <DailyBriefingBar onNavigate={onNavigate} />
+
       {/* 1. Now & Next HUD */}
       <NowNextHud
         timeBlocks={timeBlocks}

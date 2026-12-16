@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Clock, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, Clock, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -32,6 +32,40 @@ import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 
 export type TimeBlockQuickPreset = 'now' | 'next' | null
+
+const DAY_TEMPLATES: Array<{
+  id: string
+  label: string
+  blocks: Array<{ title: string; startTime: string; endTime: string; category: TaskCategory }>
+}> = [
+  {
+    id: 'study-day',
+    label: 'Ngày học tập',
+    blocks: [
+      { title: 'Ôn bài & đọc tài liệu sáng', startTime: '08:30', endTime: '10:30', category: 'Học tập' },
+      { title: 'Làm bài tập thực hành / Lab', startTime: '14:00', endTime: '16:00', category: 'Học tập' },
+      { title: 'Tổng kết & chuẩn bị bài ngày mai', startTime: '20:00', endTime: '21:30', category: 'Học tập' },
+    ],
+  },
+  {
+    id: 'project-sprint',
+    label: 'Sprint Đồ án',
+    blocks: [
+      { title: 'Deep Work: Code tính năng chính', startTime: '09:00', endTime: '11:30', category: 'Đồ án' },
+      { title: 'Kiểm thử, debug & viết tài liệu', startTime: '14:00', endTime: '16:30', category: 'Đồ án' },
+      { title: 'Review PR / Commit tiến độ', startTime: '19:30', endTime: '21:00', category: 'Công việc' },
+    ],
+  },
+  {
+    id: 'exam-prep',
+    label: 'Ôn thi chuyên sâu',
+    blocks: [
+      { title: 'Giải đề thi mẫu #1 (Bấm giờ)', startTime: '08:30', endTime: '10:30', category: 'Học tập' },
+      { title: 'Chữa lỗi sai & hệ thống công thức', startTime: '13:30', endTime: '15:30', category: 'Học tập' },
+      { title: 'Ôn nhanh flashcard & nghỉ sớm', startTime: '19:30', endTime: '21:00', category: 'Học tập' },
+    ],
+  },
+]
 
 interface TimeBlockDialogProps {
   open: boolean
@@ -162,6 +196,43 @@ export function TimeBlockDialog({
     setError(null)
   }
 
+  const overlappingBlock = React.useMemo(() => {
+    const startMin = parseHHMMToMinutes(startTime)
+    const endMin = parseHHMMToMinutes(endTime)
+    if (endMin <= startMin) return null
+    return (
+      todayBlocks.find((b) => {
+        if (editingId && b.id === editingId) return false
+        const bStart = parseHHMMToMinutes(b.startTime)
+        const bEnd = parseHHMMToMinutes(b.endTime)
+        return startMin < bEnd && endMin > bStart
+      }) ?? null
+    )
+  }, [startTime, endTime, todayBlocks, editingId])
+
+  const handleApplyDayTemplate = async (template: (typeof DAY_TEMPLATES)[number]) => {
+    setSaving(true)
+    try {
+      const todayKey = getTodayKey()
+      for (const blk of template.blocks) {
+        await createTimeBlock({
+          dateKey: todayKey,
+          title: blk.title,
+          startTime: blk.startTime,
+          endTime: blk.endTime,
+          category: blk.category,
+        })
+      }
+      toast({
+        title: `Đã nạp lịch "${template.label}"`,
+        description: `Đã thêm ${template.blocks.length} time-blocks cho hôm nay.`,
+        variant: 'success',
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const handleDelete = async (block: TimeBlock) => {
     await deleteTimeBlock(block.id)
     if (editingId === block.id) {
@@ -177,7 +248,7 @@ export function TimeBlockDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Clock className="size-4 text-emerald-500" />
+            <Clock className="size-4 text-primary" />
             Lịch Time-blocks hôm nay
           </DialogTitle>
           <DialogDescription>
@@ -277,10 +348,43 @@ export function TimeBlockDialog({
             </div>
           </div>
 
+          {overlappingBlock && (
+            <div className="flex items-center gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+              <AlertTriangle className="size-3.5 shrink-0" />
+              <span>
+                Lưu ý: Trùng khung giờ với <strong>{overlappingBlock.title}</strong> (
+                {overlappingBlock.startTime}–{overlappingBlock.endTime}).
+              </span>
+            </div>
+          )}
+
           {error && <p className="text-xs text-destructive">{error}</p>}
         </form>
 
         <Separator />
+
+        {/* 1-Click Day Schedule Templates */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+            <Sparkles className="size-3 text-[var(--accent-secondary)]" />
+            Mẫu lịch nhanh:
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {DAY_TEMPLATES.map((tpl) => (
+              <Button
+                key={tpl.id}
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={saving}
+                onClick={() => void handleApplyDayTemplate(tpl)}
+                className="h-6 px-2 text-[11px]"
+              >
+                + {tpl.label}
+              </Button>
+            ))}
+          </div>
+        </div>
 
         {/* Today's Time-blocks List */}
         <div className="space-y-2">
@@ -300,7 +404,7 @@ export function TimeBlockDialog({
                     className={cn(
                       'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs',
                       status === 'live'
-                        ? 'border-emerald-500/40 bg-emerald-500/[0.06]'
+                        ? 'border-primary/40 bg-primary/[0.06]'
                         : 'border-border/80 bg-muted/20',
                       editingId === block.id && 'ring-1 ring-ring',
                     )}
@@ -313,7 +417,7 @@ export function TimeBlockDialog({
                         {status === 'live' && (
                           <Badge
                             variant="outline"
-                            className="border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0 font-mono text-[10px] text-emerald-500"
+                            className="border-primary/40 bg-primary/15 px-1.5 py-0 font-mono text-[10px] text-primary"
                           >
                             LIVE
                           </Badge>

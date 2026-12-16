@@ -111,6 +111,11 @@ function applyThemeToDocument(theme: ThemeMode) {
   } else {
     root.classList.remove('dark')
   }
+  const themeMeta = THEME_OPTIONS.find((t) => t.id === theme)
+  const metaTag = document.querySelector('meta[name="theme-color"]')
+  if (metaTag && themeMeta) {
+    metaTag.setAttribute('content', themeMeta.swatches[0])
+  }
   try {
     localStorage.setItem('pph-theme', theme)
   } catch {

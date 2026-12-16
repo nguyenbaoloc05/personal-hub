@@ -10,12 +10,14 @@ import {
   AuthSessionSkeleton,
   WorkspaceSkeleton,
 } from '@/components/layout/WorkspaceSkeleton'
+import { KeyboardShortcutsDialog } from '@/components/layout/KeyboardShortcutsDialog'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthContext'
 import { AuthView } from '@/features/auth/AuthView'
 import { AvatarPickerDialog } from '@/features/auth/AvatarPickerDialog'
 import { useData } from '@/store/DataContext'
 import { getTodayKey } from '@/lib/date'
+import { sendDesktopNotification } from '@/lib/sound'
 import { isTaskInFilter } from '@/features/todo/taskUtils'
 import { QuickCaptureDialog } from '@/features/todo/QuickCaptureDialog'
 import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
@@ -60,6 +62,8 @@ function AuthenticatedWorkspace() {
     aiTools,
     settings,
     loading,
+    isOnline,
+    isSyncing,
     syncError,
     refreshData,
     setAiToolStatus,
@@ -68,6 +72,7 @@ function AuthenticatedWorkspace() {
 
   const [activeTab, setActiveTab] = React.useState<NavTab>('dashboard')
   const [quickCaptureOpen, setQuickCaptureOpen] = React.useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = React.useState(false)
   const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false)
 
   const layoutMode = settings.layoutMode
@@ -92,7 +97,12 @@ function AuthenticatedWorkspace() {
           tool.cooldownUntil !== null &&
           now >= tool.cooldownUntil
         ) {
-          void setAiToolStatus(tool.id, 'ready')
+          void setAiToolStatus(tool.id, 'ready').then(() => {
+            sendDesktopNotification(
+              `${tool.name} đã hồi quota!`,
+              'Trạng thái đã tự động chuyển về Ready.',
+            )
+          })
         }
       }
     }
@@ -151,6 +161,12 @@ function AuthenticatedWorkspace() {
           target.isContentEditable)
       if (isEditing || e.ctrlKey || e.metaKey || e.altKey) return
 
+      if (e.key === '?') {
+        e.preventDefault()
+        setShortcutsOpen((prev) => !prev)
+        return
+      }
+
       const tabs = getNavTabsForLayout(layoutMode)
       const matched = tabs.find((t) => t.shortcut === e.key)
       if (matched) {
@@ -198,12 +214,15 @@ function AuthenticatedWorkspace() {
       onLayoutModeChange={handleLayoutModeChange}
       onSelectTheme={handleSelectTheme}
       onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+      onOpenShortcuts={() => setShortcutsOpen(true)}
       onOpenAvatarPicker={() => setAvatarPickerOpen(true)}
       onSignOut={() => void signOut()}
       username={username}
       avatarUrl={avatarUrl}
       todayCount={todayCount}
       inboxCount={inboxCount}
+      isOnline={isOnline}
+      isSyncing={isSyncing}
       miniTimer={miniTimer}
     >
       {syncError && (
@@ -309,13 +328,19 @@ function AuthenticatedWorkspace() {
       <QuickCaptureDialog
         open={quickCaptureOpen}
         onOpenChange={setQuickCaptureOpen}
+        tasks={tasks}
         courses={courses}
+        scratchpadNotes={scratchpadNotes}
         onNavigate={(tab) => {
           const allowed = getNavTabsForLayout(layoutMode).map((t) => t.id)
           setActiveTab(allowed.includes(tab) ? tab : 'dashboard')
         }}
         onOpenFocusMode={() => void pomodoro.setFocusMode(true)}
+        onStartPomodoroForTask={handleStartPomodoroForTask}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
       />
+
+      <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
 
       <AvatarPickerDialog open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen} />
 

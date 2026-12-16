@@ -167,6 +167,7 @@ function sanitizeScratchpadNote(raw: unknown): ScratchpadNote | null {
   return {
     id: raw.id,
     content: raw.content,
+    pinned: Boolean(raw.pinned),
     createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : now,
   }

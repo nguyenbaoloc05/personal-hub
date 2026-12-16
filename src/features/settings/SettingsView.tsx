@@ -708,10 +708,12 @@ export function SettingsView({
         <CardContent>
           <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
             {[
-              { key: 'Ctrl + K', desc: 'Mở Quick Capture & Command Palette' },
+              { key: 'Ctrl + K', desc: 'Quick Capture (!p1 #doan @mai) & Tìm kiếm toàn cục' },
+              { key: '?', desc: 'Mở bảng tổng hợp phím tắt nhanh mọi lúc' },
               { key: 'Alt + 1..9', desc: 'Mở nhanh tối đa 9 link đầu trong Work Zone' },
-              { key: '1–6', desc: 'Chuyển Command Center / Tasks / Pomodoro / Study / AI / Cài đặt' },
+              { key: '1–6', desc: 'Chuyển nhanh 6 tab chính của bố cục hiện tại' },
               { key: 'Space / F / Esc', desc: 'Chạy-dừng Pomodoro & bật/thoát Focus Mode' },
+              { key: 'Ctrl + Enter', desc: 'Tạo ghi chú mới ngay trong Quick Scratchpad' },
             ].map((item) => (
               <div
                 key={item.key}

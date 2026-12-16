@@ -39,6 +39,8 @@ import type { Course, PomodoroSession, Task, TimeBlock } from '@/db/types'
 import { useData } from '@/store/DataContext'
 import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
 import { PomodoroRing } from '@/features/pomodoro/PomodoroRing'
+import { AmbientSoundControl } from '@/features/pomodoro/AmbientSoundControl'
+import { DailyBriefingBar } from './DailyBriefingBar'
 import { NowNextHud } from './NowNextHud'
 import { TaskItem } from '@/features/todo/TaskItem'
 import { TaskEditorDialog } from '@/features/todo/TaskEditorDialog'
@@ -132,7 +134,10 @@ export function CleanDashboardView({
   }
 
   return (
-    <div data-testid="clean-mode-dashboard" className="mx-auto max-w-5xl space-y-7">
+    <div data-testid="clean-mode-dashboard" className="mx-auto max-w-5xl space-y-6">
+      {/* 0. Daily Focus Briefing */}
+      <DailyBriefingBar />
+
       {/* 1. Spacious Now & Next HUD */}
       <NowNextHud
         timeBlocks={timeBlocks}
@@ -428,6 +433,10 @@ export function CleanDashboardView({
               >
                 50 / 10 min
               </Button>
+            </div>
+
+            <div className="border-t border-border/70 pt-3.5">
+              <AmbientSoundControl compact />
             </div>
           </CardContent>
         </Card>

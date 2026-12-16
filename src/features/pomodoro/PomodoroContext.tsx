@@ -8,7 +8,7 @@ import type {
 import { useData } from '@/store/DataContext'
 import { useToast } from '@/components/ui/toast'
 import { formatClock, getTodayKey } from '@/lib/date'
-import { playChime, unlockAudio } from '@/lib/sound'
+import { playChime, sendDesktopNotification, unlockAudio } from '@/lib/sound'
 import { createId } from '@/lib/utils'
 
 interface PomodoroContextValue {
@@ -22,6 +22,7 @@ interface PomodoroContextValue {
   pause: () => Promise<void>
   toggleStartPause: () => Promise<void>
   reset: () => Promise<void>
+  extendMinutes: (minutes: number) => Promise<void>
   switchPhase: (phase: PomodoroPhase) => Promise<void>
   applyPreset: (
     preset: PomodoroPreset,
@@ -134,6 +135,13 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
             playChime('focus-complete')
           }
 
+          sendDesktopNotification(
+            'Hoàn thành phiên tập trung!',
+            selectedTask
+              ? `+${actualMinutes} phút cho "${selectedTask.title}". Chuyển sang nghỉ giải lao nhé!`
+              : `Đã hoàn thành ${actualMinutes} phút tập trung. Nghỉ giải lao thôi!`,
+          )
+
           toast({
             title: 'Hoàn thành phiên tập trung!',
             description: selectedTask
@@ -157,6 +165,11 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
           if (settings.soundEnabled) {
             playChime('break-complete')
           }
+
+          sendDesktopNotification(
+            'Hết giờ nghỉ giải lao',
+            'Sẵn sàng quay lại phiên tập trung tiếp theo!',
+          )
 
           toast({
             title: 'Hết giờ nghỉ giải lao',
@@ -291,6 +304,33 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
     })
   }, [state, settings.focusMinutes, settings.breakMinutes, saveActivePomodoro])
 
+  const extendMinutes = React.useCallback(
+    async (minutes: number) => {
+      const deltaMs = minutes * 60_000
+      if (state.status === 'running' && state.endTimestamp) {
+        const nextEnd = state.endTimestamp + deltaMs
+        const nextRemaining = Math.max(0, nextEnd - Date.now())
+        await saveActivePomodoro({
+          ...state,
+          endTimestamp: nextEnd,
+          remainingMs: nextRemaining,
+          plannedDurationMs: state.plannedDurationMs + deltaMs,
+        })
+      } else {
+        await saveActivePomodoro({
+          ...state,
+          remainingMs: state.remainingMs + deltaMs,
+          plannedDurationMs: state.plannedDurationMs + deltaMs,
+        })
+      }
+      toast({
+        title: `Đã gia hạn thêm +${minutes} phút`,
+        description: state.phase === 'focus' ? 'Giữ vững nhịp Deep Work!' : 'Thêm chút thời gian nghỉ ngơi.',
+      })
+    },
+    [state, saveActivePomodoro, toast],
+  )
+
   const switchPhase = React.useCallback(
     async (phase: PomodoroPhase) => {
       const durationMs =
@@ -368,6 +408,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       pause,
       toggleStartPause,
       reset,
+      extendMinutes,
       switchPhase,
       applyPreset,
       completeNow,
@@ -384,6 +425,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       pause,
       toggleStartPause,
       reset,
+      extendMinutes,
       switchPhase,
       applyPreset,
       completeNow,

@@ -9,6 +9,8 @@ import {
   formatClockSeconds,
   formatFullDateVi,
   formatMinutesCountdown,
+  getBlockStatus,
+  parseHHMMToMinutes,
   resolveNowAndNext,
 } from './timeBlockUtils'
 import { TimeBlockDialog, type TimeBlockQuickPreset } from './TimeBlockDialog'
@@ -274,6 +276,52 @@ export function NowNextHud({
           )}
         </div>
       </div>
+
+      {/* Compact Interactive Day Timeline Strip */}
+      {todayBlocks.length > 0 && (
+        <div
+          aria-label="Timeline khung giờ hôm nay"
+          className="border-t border-border/70 bg-muted/20 px-4 py-2.5"
+        >
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {todayBlocks.map((block) => {
+              const status = getBlockStatus(block, now)
+              const duration = Math.max(
+                20,
+                parseHHMMToMinutes(block.endTime) - parseHHMMToMinutes(block.startTime),
+              )
+              return (
+                <button
+                  key={block.id}
+                  type="button"
+                  onClick={() => openEditDialog(block)}
+                  style={{ flexGrow: duration, flexBasis: `${Math.min(220, Math.max(104, duration * 1.4))}px` }}
+                  title={`${block.startTime}–${block.endTime} • ${block.title} (${block.category})`}
+                  className={cn(
+                    'group relative flex min-w-[104px] items-center justify-between gap-2 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-all cursor-pointer',
+                    status === 'live'
+                      ? 'border-primary/50 bg-primary/10 text-foreground shadow-2xs'
+                      : status === 'done'
+                        ? 'border-border/60 bg-background/40 text-muted-foreground opacity-65 hover:opacity-95'
+                        : 'border-border/80 bg-background/75 text-foreground hover:border-ring/50',
+                  )}
+                >
+                  {status === 'live' && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-0.5 bg-accent-gradient"
+                    />
+                  )}
+                  <span className="truncate text-[11px] font-medium">{block.title}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
+                    {block.startTime}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       <TimeBlockDialog
         open={dialogOpen}

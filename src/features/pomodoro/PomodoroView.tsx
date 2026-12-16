@@ -25,6 +25,7 @@ import {
 import type { Course, PomodoroSession, Task } from '@/db/types'
 import { usePomodoro } from './PomodoroContext'
 import { PomodoroRing } from './PomodoroRing'
+import { AmbientSoundControl } from './AmbientSoundControl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useData } from '@/store/DataContext'
 import { formatMinutesHuman, getTodayKey } from '@/lib/date'
@@ -49,6 +50,7 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
     selectTask,
     toggleStartPause,
     reset,
+    extendMinutes,
     switchPhase,
     applyPreset,
     completeNow,
@@ -123,7 +125,7 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Pomodoro Timer</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Liên kết trực tiếp với Task, tự cộng phiên vào IndexedDB và không mất tiến độ khi reload.
+            Liên kết trực tiếp với Task, âm nền Focus Soundscape offline và đồng bộ thời gian thực.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -240,21 +242,36 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
               </Button>
 
               {state.status !== 'idle' && (
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  onClick={() => void completeNow()}
-                  className="gap-1.5"
-                  title={
-                    state.phase === 'focus'
-                      ? 'Kết thúc sớm và ghi nhận phiên này vào IndexedDB'
-                      : 'Bỏ qua giờ nghỉ'
-                  }
-                >
-                  <CheckCircle2 className="size-4" />
-                  {state.phase === 'focus' ? 'Hoàn tất phiên' : 'Bỏ qua nghỉ'}
-                </Button>
+                <>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    onClick={() => void extendMinutes(5)}
+                    className="font-mono text-xs"
+                    title="Gia hạn thêm 5 phút khi đang vào nhịp tập trung"
+                  >
+                    +5p
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    onClick={() => void completeNow()}
+                    className="gap-1.5"
+                    title={
+                      state.phase === 'focus'
+                        ? 'Kết thúc sớm và ghi nhận phiên này vào Supabase'
+                        : 'Bỏ qua giờ nghỉ'
+                    }
+                  >
+                    <CheckCircle2 className="size-4" />
+                    {state.phase === 'focus' ? 'Hoàn tất phiên' : 'Bỏ qua nghỉ'}
+                  </Button>
+                </>
               )}
+            </div>
+
+            <div className="mt-6 w-full max-w-md border-t border-border/70 pt-4">
+              <AmbientSoundControl compact />
             </div>
 
             <p className="mt-4 text-[11px] text-muted-foreground">

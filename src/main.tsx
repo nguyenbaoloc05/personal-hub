@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
+import { ErrorBoundary } from './components/layout/ErrorBoundary'
 import { ThemeProvider } from './components/layout/ThemeProvider'
 import { ToastProvider } from './components/ui/toast'
 import { AuthProvider } from './features/auth/AuthContext'
@@ -10,16 +11,18 @@ import { PomodoroProvider } from './features/pomodoro/PomodoroContext'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ThemeProvider>
-      <ToastProvider>
-        <AuthProvider>
-          <DataProvider>
-            <PomodoroProvider>
-              <App />
-            </PomodoroProvider>
-          </DataProvider>
-        </AuthProvider>
-      </ToastProvider>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <DataProvider>
+              <PomodoroProvider>
+                <App />
+              </PomodoroProvider>
+            </DataProvider>
+          </AuthProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   </StrictMode>,
 )

@@ -6,6 +6,7 @@ import {
   Cpu,
   FileCode2,
   GraduationCap,
+  Keyboard,
   LayoutGrid,
   LogOut,
   Maximize2,
@@ -18,6 +19,7 @@ import {
   Sparkles,
   Terminal,
   Timer,
+  WifiOff,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTheme } from './ThemeProvider'
@@ -75,12 +77,15 @@ interface AppShellProps {
   onLayoutModeChange: (mode: LayoutMode) => void
   onSelectTheme: (theme: ThemeMode) => void
   onOpenQuickCapture: () => void
+  onOpenShortcuts: () => void
   onOpenAvatarPicker: () => void
   onSignOut: () => void
   username: string | null
   avatarUrl: string | null
   todayCount: number
   inboxCount: number
+  isOnline?: boolean
+  isSyncing?: boolean
   miniTimer?: MiniTimerInfo
   children: React.ReactNode
 }
@@ -100,12 +105,15 @@ export function AppShell({
   onLayoutModeChange,
   onSelectTheme,
   onOpenQuickCapture,
+  onOpenShortcuts,
   onOpenAvatarPicker,
   onSignOut,
   username,
   avatarUrl,
   todayCount,
   inboxCount,
+  isOnline = true,
+  isSyncing = false,
   miniTimer,
   children,
 }: AppShellProps) {
@@ -471,23 +479,56 @@ export function AppShell({
                 <div className="truncate font-mono text-xs font-medium text-foreground group-hover:text-primary transition-colors">
                   @{username ?? 'user'}
                 </div>
-                <div className="truncate font-mono text-[10px] text-muted-foreground tabular-nums">
-                  {inboxCount > 0 ? `Inbox: ${inboxCount}` : 'Cloud Sync'}
+                <div className="flex items-center gap-1.5 truncate font-mono text-[10px] text-muted-foreground tabular-nums">
+                  {!isOnline ? (
+                    <span className="inline-flex items-center gap-1 text-amber-500">
+                      <WifiOff className="size-2.5" />
+                      Offline
+                    </span>
+                  ) : (
+                    <>
+                      <span
+                        className={cn(
+                          'size-1.5 rounded-full shrink-0',
+                          isSyncing ? 'bg-[var(--accent-secondary)] animate-pulse' : 'bg-primary',
+                        )}
+                      />
+                      <span>
+                        {isSyncing
+                          ? 'Đang đồng bộ...'
+                          : inboxCount > 0
+                            ? `Inbox: ${inboxCount}`
+                            : 'Cloud Sync'}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
             )}
           </button>
 
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onSignOut}
-            aria-label="Đăng xuất"
-            title="Đăng xuất"
-            className="size-7 text-muted-foreground hover:text-destructive shrink-0"
-          >
-            <LogOut className="size-3.5" />
-          </Button>
+          <div className={cn('flex items-center shrink-0', collapsed ? 'flex-col gap-1' : 'gap-0.5')}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onOpenShortcuts}
+              aria-label="Phím tắt nhanh (?)"
+              title="Phím tắt nhanh (?)"
+              className="size-7 text-muted-foreground hover:text-foreground shrink-0"
+            >
+              <Keyboard className="size-3.5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onSignOut}
+              aria-label="Đăng xuất"
+              title="Đăng xuất"
+              className="size-7 text-muted-foreground hover:text-destructive shrink-0"
+            >
+              <LogOut className="size-3.5" />
+            </Button>
+          </div>
         </div>
       </aside>
 

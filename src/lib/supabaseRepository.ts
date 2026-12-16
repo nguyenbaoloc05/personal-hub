@@ -212,6 +212,7 @@ function mapScratchpadRow(row: Record<string, unknown>): ScratchpadNote {
   return {
     id: String(row.id),
     content: String(row.content ?? ''),
+    pinned: Boolean(row.pinned),
     createdAt: toMs(row.created_at as string),
     updatedAt: toMs(row.updated_at as string),
   }
@@ -222,6 +223,7 @@ function scratchpadToRow(userId: string, n: ScratchpadNote) {
     id: n.id,
     user_id: userId,
     content: n.content,
+    pinned: Boolean(n.pinned),
     created_at: new Date(n.createdAt).toISOString(),
     updated_at: new Date(n.updatedAt).toISOString(),
   }

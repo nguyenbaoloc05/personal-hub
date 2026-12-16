@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#09090B" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Personal Hub" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -27,12 +31,24 @@
             light: 'oceanic-pro',
             dark: 'engineer-dark',
           }
+          var themeColors = {
+            'engineer-dark': '#09090B',
+            'academic-paper': '#FAF7F2',
+            'botanical-lab': '#F3F7F4',
+            'blossom-lavender': '#FDF7FA',
+            'oceanic-pro': '#F4F7FB',
+            'midnight-glow': '#0F1021',
+          }
           var theme = map[raw] || 'engineer-dark'
           document.documentElement.dataset.theme = theme
           if (theme === 'engineer-dark' || theme === 'midnight-glow') {
             document.documentElement.classList.add('dark')
           } else {
             document.documentElement.classList.remove('dark')
+          }
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta && themeColors[theme]) {
+            meta.setAttribute('content', themeColors[theme])
           }
         } catch (e) {}
       })()

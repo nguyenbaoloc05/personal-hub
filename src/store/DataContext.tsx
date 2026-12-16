@@ -46,6 +46,7 @@ import {
   type LocalDexieSummary,
 } from '@/lib/supabaseRepository'
 import { createId } from '@/lib/utils'
+import { getTodayKey } from '@/lib/date'
 
 export interface CreateTaskInput {
   title: string
@@ -96,13 +97,17 @@ interface DataContextValue {
   activePomodoro: ActivePomodoroState
   aiPromptDraft: AiPromptDraft
   loading: boolean
+  isOnline: boolean
+  isSyncing: boolean
+  lastSyncedAt: number | null
   syncError: string | null
-  refreshData: () => Promise<void>
+  refreshData: (silent?: boolean) => Promise<void>
   // Tasks
   createTask: (input: CreateTaskInput) => Promise<Task>
   updateTask: (id: string, patch: Partial<Omit<Task, 'id' | 'createdAt'>>) => Promise<void>
   deleteTask: (id: string) => Promise<void>
   toggleTaskCompleted: (id: string) => Promise<void>
+  rescheduleOverdueTasksToToday: () => Promise<number>
   toggleSubtask: (taskId: string, subtaskId: string) => Promise<void>
   addSubtask: (taskId: string, title: string) => Promise<void>
   deleteSubtask: (taskId: string, subtaskId: string) => Promise<void>
@@ -120,6 +125,7 @@ interface DataContextValue {
   deleteTimeBlock: (id: string) => Promise<void>
   // Scratchpad
   upsertScratchpadNote: (note: ScratchpadNote, immediate?: boolean) => void
+  toggleScratchpadPinned: (id: string) => Promise<void>
   flushScratchpadNote: (id: string) => Promise<void>
   deleteScratchpadNote: (id: string) => Promise<void>
   // AI Workbench
@@ -179,7 +185,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [aiPromptDraft, setAiPromptDraft] =
     React.useState<AiPromptDraft>(DEFAULT_AI_PROMPT_DRAFT)
   const [loading, setLoading] = React.useState<boolean>(false)
+  const [isOnline, setIsOnline] = React.useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  )
+  const [isSyncing, setIsSyncing] = React.useState<boolean>(false)
+  const [lastSyncedAt, setLastSyncedAt] = React.useState<number | null>(null)
   const [syncError, setSyncError] = React.useState<string | null>(null)
+  const lastSyncedAtRef = React.useRef<number | null>(null)
+  lastSyncedAtRef.current = lastSyncedAt
+  const tabIdRef = React.useRef<string>(createId())
+  const broadcastRef = React.useRef<BroadcastChannel | null>(null)
 
   const tasksRef = React.useRef(tasks)
   tasksRef.current = tasks
@@ -216,46 +231,114 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [toast],
   )
 
-  const refreshData = React.useCallback(async () => {
-    if (!userId) {
-      setTasks([])
-      setCourses([])
-      setSessions([])
-      setTimeBlocks([])
-      setScratchpadNotes([])
-      setAiTools([])
-      setSettings(DEFAULT_SETTINGS)
-      setActivePomodoro(DEFAULT_ACTIVE_POMODORO)
-      setAiPromptDraft(DEFAULT_AI_PROMPT_DRAFT)
-      setSyncError(null)
-      return
-    }
-
-    setLoading(true)
-    setSyncError(null)
+  const notifyOtherTabs = React.useCallback(() => {
     try {
-      const hydrated = await fetchAllUserData(userId)
-      setTasks(hydrated.tasks)
-      setCourses(hydrated.courses)
-      setSessions(hydrated.sessions)
-      setTimeBlocks(hydrated.timeBlocks)
-      setScratchpadNotes(hydrated.scratchpadNotes)
-      setAiTools(hydrated.aiTools)
-      setSettings(hydrated.settings)
-      setActivePomodoro(hydrated.activePomodoro)
-      setAiPromptDraft(hydrated.aiPromptDraft)
-      syncThemeFromRemote(hydrated.settings.theme)
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu từ Supabase.'
-      setSyncError(msg)
-    } finally {
-      setLoading(false)
+      broadcastRef.current?.postMessage({ type: 'mutated', from: tabIdRef.current, userId })
+    } catch {
+      // Ignore BroadcastChannel errors
     }
-  }, [userId, syncThemeFromRemote])
+  }, [userId])
+
+  const refreshData = React.useCallback(
+    async (silent = false) => {
+      if (!userId) {
+        setTasks([])
+        setCourses([])
+        setSessions([])
+        setTimeBlocks([])
+        setScratchpadNotes([])
+        setAiTools([])
+        setSettings(DEFAULT_SETTINGS)
+        setActivePomodoro(DEFAULT_ACTIVE_POMODORO)
+        setAiPromptDraft(DEFAULT_AI_PROMPT_DRAFT)
+        setSyncError(null)
+        setLastSyncedAt(null)
+        return
+      }
+
+      if (!silent) setLoading(true)
+      setIsSyncing(true)
+      setSyncError(null)
+      try {
+        const hydrated = await fetchAllUserData(userId)
+        setTasks(hydrated.tasks)
+        setCourses(hydrated.courses)
+        setSessions(hydrated.sessions)
+        setTimeBlocks(hydrated.timeBlocks)
+        setScratchpadNotes(hydrated.scratchpadNotes)
+        setAiTools(hydrated.aiTools)
+        setSettings(hydrated.settings)
+        setActivePomodoro(hydrated.activePomodoro)
+        setAiPromptDraft(hydrated.aiPromptDraft)
+        syncThemeFromRemote(hydrated.settings.theme)
+        setLastSyncedAt(Date.now())
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu từ Supabase.'
+        setSyncError(msg)
+      } finally {
+        if (!silent) setLoading(false)
+        setIsSyncing(false)
+      }
+    },
+    [userId, syncThemeFromRemote],
+  )
 
   React.useEffect(() => {
-    void refreshData()
+    void refreshData(false)
   }, [refreshData])
+
+  // Online/offline detection + stale tab refocus resync + cross-tab BroadcastChannel sync
+  React.useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true)
+      if (userId) void refreshData(true)
+    }
+    const handleOffline = () => {
+      setIsOnline(false)
+    }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible' && userId && navigator.onLine) {
+        const stale =
+          lastSyncedAtRef.current === null || Date.now() - lastSyncedAtRef.current > 45_000
+        if (stale) void refreshData(true)
+      }
+    }
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    let channel: BroadcastChannel | null = null
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        channel = new BroadcastChannel('pph-sync')
+        broadcastRef.current = channel
+        channel.onmessage = (event) => {
+          const data = event.data as { type?: string; from?: string; userId?: string } | null
+          if (
+            data &&
+            data.type === 'mutated' &&
+            data.from !== tabIdRef.current &&
+            data.userId === userId
+          ) {
+            void refreshData(true)
+          }
+        }
+      } catch {
+        // Ignore unsupported BroadcastChannel
+      }
+    }
+
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+      document.removeEventListener('visibilitychange', handleVisibility)
+      if (channel) {
+        channel.close()
+        broadcastRef.current = null
+      }
+    }
+  }, [userId, refreshData])
 
   // Flush any pending debounced note/draft edits on unmount or tab hide
   React.useEffect(() => {
@@ -360,9 +443,41 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!existing) return
       const completed = !existing.completed
       await updateTask(id, { completed, completedAt: completed ? Date.now() : null })
+      notifyOtherTabs()
     },
-    [updateTask],
+    [updateTask, notifyOtherTabs],
   )
+
+  const rescheduleOverdueTasksToToday = React.useCallback(async (): Promise<number> => {
+    if (!userId) return 0
+    const todayKey = getTodayKey()
+    const overdue = tasksRef.current.filter(
+      (t) => !t.completed && t.dueDate !== null && t.dueDate < todayKey,
+    )
+    if (overdue.length === 0) return 0
+
+    const now = Date.now()
+    const updatedMap = new Map<string, Task>(
+      overdue.map((t) => [t.id, { ...t, dueDate: todayKey, updatedAt: now }]),
+    )
+    const prevTasks = tasksRef.current
+    setTasks((prev) => prev.map((t) => updatedMap.get(t.id) ?? t))
+    setIsSyncing(true)
+    try {
+      await Promise.all(
+        Array.from(updatedMap.values()).map((t) => upsertTaskRemote(userId, t)),
+      )
+      setLastSyncedAt(Date.now())
+      notifyOtherTabs()
+      return overdue.length
+    } catch (err) {
+      setTasks(prevTasks)
+      notifySyncError(err, 'dời hạn nhiệm vụ')
+      return 0
+    } finally {
+      setIsSyncing(false)
+    }
+  }, [userId, notifySyncError, notifyOtherTabs])
 
   const toggleSubtask = React.useCallback(
     async (taskId: string, subtaskId: string) => {
@@ -586,6 +701,29 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       noteDebounceTimersRef.current.set(note.id, timer)
     },
     [userId, flushScratchpadNote, notifySyncError],
+  )
+
+  const toggleScratchpadPinned = React.useCallback(
+    async (id: string) => {
+      if (!userId) return
+      const existing = notesRef.current.find((n) => n.id === id)
+      if (!existing) return
+      const updated: ScratchpadNote = {
+        ...existing,
+        pinned: !existing.pinned,
+        updatedAt: Date.now(),
+      }
+      setScratchpadNotes((prev) => prev.map((n) => (n.id === id ? updated : n)))
+      try {
+        await upsertScratchpadRemote(userId, updated)
+        setLastSyncedAt(Date.now())
+        notifyOtherTabs()
+      } catch (err) {
+        setScratchpadNotes((prev) => prev.map((n) => (n.id === id ? existing : n)))
+        notifySyncError(err, 'ghim ghi chú')
+      }
+    },
+    [userId, notifySyncError, notifyOtherTabs],
   )
 
   const deleteScratchpadNote = React.useCallback(
@@ -909,12 +1047,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       activePomodoro,
       aiPromptDraft,
       loading,
+      isOnline,
+      isSyncing,
+      lastSyncedAt,
       syncError,
       refreshData,
       createTask,
       updateTask,
       deleteTask,
       toggleTaskCompleted,
+      rescheduleOverdueTasksToToday,
       toggleSubtask,
       addSubtask,
       deleteSubtask,
@@ -926,6 +1068,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       updateTimeBlock,
       deleteTimeBlock,
       upsertScratchpadNote,
+      toggleScratchpadPinned,
       flushScratchpadNote,
       deleteScratchpadNote,
       createAiTool,
@@ -955,12 +1098,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       activePomodoro,
       aiPromptDraft,
       loading,
+      isOnline,
+      isSyncing,
+      lastSyncedAt,
       syncError,
       refreshData,
       createTask,
       updateTask,
       deleteTask,
       toggleTaskCompleted,
+      rescheduleOverdueTasksToToday,
       toggleSubtask,
       addSubtask,
       deleteSubtask,
@@ -972,6 +1119,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       updateTimeBlock,
       deleteTimeBlock,
       upsertScratchpadNote,
+      toggleScratchpadPinned,
       flushScratchpadNote,
       deleteScratchpadNote,
       createAiTool,

@@ -154,6 +154,7 @@ export interface TimeBlock {
 export interface ScratchpadNote {
   id: string
   content: string
+  pinned?: boolean
   createdAt: number
   updatedAt: number
 }

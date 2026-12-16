@@ -67,6 +67,7 @@ create table if not exists public.tasks (
 create index if not exists idx_tasks_user_id on public.tasks(user_id);
 create index if not exists idx_tasks_user_due_date on public.tasks(user_id, due_date);
 create index if not exists idx_tasks_user_course on public.tasks(user_id, course_id);
+create index if not exists idx_tasks_course_id on public.tasks(course_id);
 
 -- ----------------------------------------------------------------------------
 -- 4. pomodoro_sessions
@@ -87,6 +88,8 @@ create table if not exists public.pomodoro_sessions (
 
 create index if not exists idx_pomodoro_sessions_user_date on public.pomodoro_sessions(user_id, date_key);
 create index if not exists idx_pomodoro_sessions_user_task on public.pomodoro_sessions(user_id, task_id);
+create index if not exists idx_pomodoro_sessions_task_id on public.pomodoro_sessions(task_id);
+create index if not exists idx_pomodoro_sessions_course_id on public.pomodoro_sessions(course_id);
 
 -- ----------------------------------------------------------------------------
 -- 5. time_blocks
@@ -112,6 +115,7 @@ create table if not exists public.scratchpad_notes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   content text not null default '',
+  pinned boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -178,138 +182,138 @@ alter table public.user_settings enable row level security;
 -- profiles policies
 drop policy if exists "profiles_select_own" on public.profiles;
 create policy "profiles_select_own" on public.profiles
-  for select using (auth.uid() = id);
+  for select using ((select auth.uid()) = id);
 
 drop policy if exists "profiles_insert_own" on public.profiles;
 create policy "profiles_insert_own" on public.profiles
-  for insert with check (auth.uid() = id);
+  for insert with check ((select auth.uid()) = id);
 
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles
-  for update using (auth.uid() = id) with check (auth.uid() = id);
+  for update using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
 
 drop policy if exists "profiles_delete_own" on public.profiles;
 create policy "profiles_delete_own" on public.profiles
-  for delete using (auth.uid() = id);
+  for delete using ((select auth.uid()) = id);
 
 -- study_items policies
 drop policy if exists "study_items_select_own" on public.study_items;
 create policy "study_items_select_own" on public.study_items
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "study_items_insert_own" on public.study_items;
 create policy "study_items_insert_own" on public.study_items
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "study_items_update_own" on public.study_items;
 create policy "study_items_update_own" on public.study_items
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "study_items_delete_own" on public.study_items;
 create policy "study_items_delete_own" on public.study_items
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 -- tasks policies
 drop policy if exists "tasks_select_own" on public.tasks;
 create policy "tasks_select_own" on public.tasks
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "tasks_insert_own" on public.tasks;
 create policy "tasks_insert_own" on public.tasks
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "tasks_update_own" on public.tasks;
 create policy "tasks_update_own" on public.tasks
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "tasks_delete_own" on public.tasks;
 create policy "tasks_delete_own" on public.tasks
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 -- pomodoro_sessions policies
 drop policy if exists "pomodoro_sessions_select_own" on public.pomodoro_sessions;
 create policy "pomodoro_sessions_select_own" on public.pomodoro_sessions
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "pomodoro_sessions_insert_own" on public.pomodoro_sessions;
 create policy "pomodoro_sessions_insert_own" on public.pomodoro_sessions
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "pomodoro_sessions_update_own" on public.pomodoro_sessions;
 create policy "pomodoro_sessions_update_own" on public.pomodoro_sessions
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "pomodoro_sessions_delete_own" on public.pomodoro_sessions;
 create policy "pomodoro_sessions_delete_own" on public.pomodoro_sessions
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 -- time_blocks policies
 drop policy if exists "time_blocks_select_own" on public.time_blocks;
 create policy "time_blocks_select_own" on public.time_blocks
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "time_blocks_insert_own" on public.time_blocks;
 create policy "time_blocks_insert_own" on public.time_blocks
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "time_blocks_update_own" on public.time_blocks;
 create policy "time_blocks_update_own" on public.time_blocks
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "time_blocks_delete_own" on public.time_blocks;
 create policy "time_blocks_delete_own" on public.time_blocks
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 -- scratchpad_notes policies
 drop policy if exists "scratchpad_notes_select_own" on public.scratchpad_notes;
 create policy "scratchpad_notes_select_own" on public.scratchpad_notes
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "scratchpad_notes_insert_own" on public.scratchpad_notes;
 create policy "scratchpad_notes_insert_own" on public.scratchpad_notes
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "scratchpad_notes_update_own" on public.scratchpad_notes;
 create policy "scratchpad_notes_update_own" on public.scratchpad_notes
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "scratchpad_notes_delete_own" on public.scratchpad_notes;
 create policy "scratchpad_notes_delete_own" on public.scratchpad_notes
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 -- ai_quotas policies
 drop policy if exists "ai_quotas_select_own" on public.ai_quotas;
 create policy "ai_quotas_select_own" on public.ai_quotas
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "ai_quotas_insert_own" on public.ai_quotas;
 create policy "ai_quotas_insert_own" on public.ai_quotas
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "ai_quotas_update_own" on public.ai_quotas;
 create policy "ai_quotas_update_own" on public.ai_quotas
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "ai_quotas_delete_own" on public.ai_quotas;
 create policy "ai_quotas_delete_own" on public.ai_quotas
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 -- user_settings policies
 drop policy if exists "user_settings_select_own" on public.user_settings;
 create policy "user_settings_select_own" on public.user_settings
-  for select using (auth.uid() = user_id);
+  for select using ((select auth.uid()) = user_id);
 
 drop policy if exists "user_settings_insert_own" on public.user_settings;
 create policy "user_settings_insert_own" on public.user_settings
-  for insert with check (auth.uid() = user_id);
+  for insert with check ((select auth.uid()) = user_id);
 
 drop policy if exists "user_settings_update_own" on public.user_settings;
 create policy "user_settings_update_own" on public.user_settings
-  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 drop policy if exists "user_settings_delete_own" on public.user_settings;
 create policy "user_settings_delete_own" on public.user_settings
-  for delete using (auth.uid() = user_id);
+  for delete using ((select auth.uid()) = user_id);
 
 -- ============================================================================
 -- Helper Trigger & RPC for Username Auth
@@ -341,6 +345,8 @@ begin
   return new;
 end;
 $$;
+
+revoke all on function public.handle_new_user() from public, anon, authenticated;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
@@ -411,3 +417,16 @@ alter table public.user_settings
 
 alter table public.user_settings
   alter column theme set default 'engineer-dark';
+
+-- ============================================================================
+-- Migration: Scratchpad Pinned Notes, FK Indexes & RLS InitPlan Hardening
+-- ============================================================================
+
+alter table public.scratchpad_notes
+  add column if not exists pinned boolean not null default false;
+
+create index if not exists idx_tasks_course_id on public.tasks(course_id);
+create index if not exists idx_pomodoro_sessions_task_id on public.pomodoro_sessions(task_id);
+create index if not exists idx_pomodoro_sessions_course_id on public.pomodoro_sessions(course_id);
+
+revoke all on function public.handle_new_user() from public, anon, authenticated;
