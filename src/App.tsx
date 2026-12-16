@@ -9,6 +9,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthContext'
 import { AuthView } from '@/features/auth/AuthView'
+import { AvatarPickerDialog } from '@/features/auth/AvatarPickerDialog'
 import { useData } from '@/store/DataContext'
 import { getTodayKey } from '@/lib/date'
 import { isTaskInFilter } from '@/features/todo/taskUtils'
@@ -49,7 +50,7 @@ function ViewFallback() {
 }
 
 function AuthenticatedWorkspace() {
-  const { username, signOut } = useAuth()
+  const { username, avatarUrl, signOut } = useAuth()
   const {
     tasks,
     courses,
@@ -67,6 +68,7 @@ function AuthenticatedWorkspace() {
 
   const [activeTab, setActiveTab] = React.useState<NavTab>('dashboard')
   const [quickCaptureOpen, setQuickCaptureOpen] = React.useState(false)
+  const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false)
 
   const layoutMode = settings.layoutMode
   const pomodoro = usePomodoro()
@@ -196,8 +198,10 @@ function AuthenticatedWorkspace() {
       onLayoutModeChange={handleLayoutModeChange}
       onSelectTheme={handleSelectTheme}
       onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+      onOpenAvatarPicker={() => setAvatarPickerOpen(true)}
       onSignOut={() => void signOut()}
       username={username}
+      avatarUrl={avatarUrl}
       todayCount={todayCount}
       inboxCount={inboxCount}
       miniTimer={miniTimer}
@@ -317,6 +321,8 @@ function AuthenticatedWorkspace() {
         }}
         onOpenFocusMode={() => void pomodoro.setFocusMode(true)}
       />
+
+      <AvatarPickerDialog open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen} />
 
       <FocusModeOverlay />
     </AppShell>

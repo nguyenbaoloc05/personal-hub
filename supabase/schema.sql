@@ -17,6 +17,7 @@ create table if not exists public.profiles (
     and char_length(username) <= 32
     and username ~ '^[a-z0-9_]+$'
   ),
+  avatar_url text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -384,3 +385,10 @@ update public.user_settings
     else theme
   end
   where theme in ('dark', 'light');
+
+-- ============================================================================
+-- Migration: Custom Avatar URL per user profile
+-- ============================================================================
+
+alter table public.profiles
+  add column if not exists avatar_url text;

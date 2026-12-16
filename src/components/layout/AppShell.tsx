@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { THEME_OPTIONS, useTheme } from './ThemeProvider'
+import { UserAvatar } from '@/features/auth/UserAvatar'
 import type { LayoutMode, NavTab, ThemeMode } from '@/db/types'
 import { formatClock } from '@/lib/date'
 import { cn } from '@/lib/utils'
@@ -72,8 +73,10 @@ interface AppShellProps {
   onLayoutModeChange: (mode: LayoutMode) => void
   onSelectTheme: (theme: ThemeMode) => void
   onOpenQuickCapture: () => void
+  onOpenAvatarPicker: () => void
   onSignOut: () => void
   username: string | null
+  avatarUrl: string | null
   todayCount: number
   inboxCount: number
   miniTimer?: MiniTimerInfo
@@ -87,8 +90,10 @@ export function AppShell({
   onLayoutModeChange,
   onSelectTheme,
   onOpenQuickCapture,
+  onOpenAvatarPicker,
   onSignOut,
   username,
+  avatarUrl,
   todayCount,
   inboxCount,
   miniTimer,
@@ -260,15 +265,18 @@ export function AppShell({
         <div className="border-t border-border/70 p-3 flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => onTabChange('settings')}
-            className="min-w-0 text-left cursor-pointer group"
-            title="Cài đặt tài khoản"
+            onClick={onOpenAvatarPicker}
+            className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
+            title="Đổi Avatar & hồ sơ"
           >
-            <div className="truncate font-mono text-xs font-medium text-foreground group-hover:underline">
-              @{username ?? 'user'}
-            </div>
-            <div className="truncate font-mono text-[10px] text-muted-foreground">
-              {inboxCount > 0 ? `Inbox: ${inboxCount} • Cloud` : 'Supabase Sync'}
+            <UserAvatar username={username} avatarUrl={avatarUrl} size="sm" />
+            <div className="min-w-0">
+              <div className="truncate font-mono text-xs font-medium text-foreground group-hover:underline">
+                @{username ?? 'user'}
+              </div>
+              <div className="truncate font-mono text-[10px] text-muted-foreground">
+                {inboxCount > 0 ? `Inbox: ${inboxCount} • Cloud` : 'Supabase Sync'}
+              </div>
             </div>
           </button>
           <Button
@@ -351,6 +359,17 @@ export function AppShell({
           >
             <Search className="size-4" />
           </Button>
+
+          <button
+            type="button"
+            onClick={onOpenAvatarPicker}
+            data-testid="mobile-header-avatar-btn"
+            aria-label="Đổi Avatar"
+            title={`@${username ?? 'user'} — bấm để đổi Avatar`}
+            className="rounded-full transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+          >
+            <UserAvatar username={username} avatarUrl={avatarUrl} size="sm" />
+          </button>
         </div>
       </header>
 
@@ -438,6 +457,20 @@ export function AppShell({
                 )
               })}
             </div>
+
+            {/* Header User Avatar + Username Trigger */}
+            <button
+              type="button"
+              onClick={onOpenAvatarPicker}
+              data-testid="header-avatar-btn"
+              title="Bấm để đổi Avatar"
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-card/80 py-1 pl-1 pr-2.5 text-xs font-medium transition-colors hover:border-ring/60 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            >
+              <UserAvatar username={username} avatarUrl={avatarUrl} size="xs" />
+              <span className="max-w-[110px] truncate font-mono text-[11px] text-foreground">
+                @{username ?? 'user'}
+              </span>
+            </button>
           </div>
         </header>
 

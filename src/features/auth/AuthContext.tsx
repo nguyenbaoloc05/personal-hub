@@ -37,11 +37,13 @@ interface AuthContextValue {
   user: User | null
   session: Session | null
   username: string | null
+  avatarUrl: string | null
   loading: boolean
   configured: boolean
   signIn: (username: string, password: string) => Promise<{ error: string | null }>
   signUp: (username: string, password: string) => Promise<{ error: string | null }>
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>
+  updateAvatarUrl: (nextUrl: string | null) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
 }
 
@@ -51,11 +53,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = React.useState<Session | null>(null)
   const [user, setUser] = React.useState<User | null>(null)
   const [username, setUsername] = React.useState<string | null>(null)
+  const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState<boolean>(isSupabaseConfigured)
 
-  const resolveUsername = React.useCallback(async (u: User | null) => {
+  const resolveProfile = React.useCallback(async (u: User | null) => {
     if (!u) {
       setUsername(null)
+      setAvatarUrl(null)
       return
     }
     const fallback =
@@ -66,16 +70,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUsername(fallback)
 
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('profiles')
-        .select('username')
+        .select('username, avatar_url')
         .eq('id', u.id)
         .maybeSingle()
 
+      if (error) {
+        // Backward compatibility if avatar_url column hasn't been migrated yet
+        const { data: fallbackRow } = await supabase
+          .from('profiles')
+          .select('username')
+          .eq('id', u.id)
+          .maybeSingle()
+        if (fallbackRow?.username) {
+          setUsername(fallbackRow.username)
+        }
+        return
+      }
+
       if (data?.username) {
         setUsername(data.username)
+        setAvatarUrl(typeof data.avatar_url === 'string' && data.avatar_url ? data.avatar_url : null)
       } else {
-        // Ensure profile row exists if user was created before trigger
+        setAvatarUrl(null)
         const sanitized = normalizeUsername(fallback).replace(/[^a-z0-9_]/g, '_')
         if (sanitized.length >= 3) {
           await supabase
@@ -100,7 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!mounted) return
       setSession(data.session)
       setUser(data.session?.user ?? null)
-      await resolveUsername(data.session?.user ?? null)
+      await resolveProfile(data.session?.user ?? null)
       if (mounted) setLoading(false)
     })
 
@@ -109,7 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession)
       setUser(nextSession?.user ?? null)
-      void resolveUsername(nextSession?.user ?? null)
+      void resolveProfile(nextSession?.user ?? null)
       setLoading(false)
     })
 
@@ -117,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mounted = false
       subscription.unsubscribe()
     }
-  }, [resolveUsername])
+  }, [resolveProfile])
 
   const signIn = React.useCallback(async (rawUsername: string, password: string) => {
     const userErr = validateUsername(rawUsername)
@@ -226,11 +244,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { error: null }
   }, [])
 
+  const updateAvatarUrl = React.useCallback(
+    async (nextUrl: string | null) => {
+      if (!user) return { error: 'Chưa đăng nhập.' }
+      const cleaned = nextUrl?.trim() ? nextUrl.trim() : null
+      const safeUsername =
+        username ||
+        (typeof user.user_metadata?.username === 'string' && user.user_metadata.username) ||
+        user.email?.split('@')[0] ||
+        'engineer'
+
+      const { error } = await supabase.from('profiles').upsert(
+        {
+          id: user.id,
+          username: normalizeUsername(safeUsername),
+          avatar_url: cleaned,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' },
+      )
+
+      if (error) {
+        return { error: error.message }
+      }
+
+      setAvatarUrl(cleaned)
+      return { error: null }
+    },
+    [user, username],
+  )
+
   const signOut = React.useCallback(async () => {
     await supabase.auth.signOut()
     setSession(null)
     setUser(null)
     setUsername(null)
+    setAvatarUrl(null)
   }, [])
 
   const value = React.useMemo<AuthContextValue>(
@@ -238,14 +287,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       session,
       username,
+      avatarUrl,
       loading,
       configured: isSupabaseConfigured,
       signIn,
       signUp,
       updatePassword,
+      updateAvatarUrl,
       signOut,
     }),
-    [user, session, username, loading, signIn, signUp, updatePassword, signOut],
+    [
+      user,
+      session,
+      username,
+      avatarUrl,
+      loading,
+      signIn,
+      signUp,
+      updatePassword,
+      updateAvatarUrl,
+      signOut,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

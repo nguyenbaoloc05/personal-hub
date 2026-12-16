@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   Bell,
+  Camera,
   Columns2,
   Database,
   Download,
@@ -41,6 +42,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { useAuth, validatePassword } from '@/features/auth/AuthContext'
+import { UserAvatar } from '@/features/auth/UserAvatar'
+import { AvatarPickerDialog } from '@/features/auth/AvatarPickerDialog'
 import { THEME_OPTIONS, useTheme } from '@/components/layout/ThemeProvider'
 import { useData } from '@/store/DataContext'
 import { useToast } from '@/components/ui/toast'
@@ -66,8 +69,9 @@ export function SettingsView({
   scratchpadCount,
   aiToolCount,
 }: SettingsViewProps) {
-  const { username, updatePassword, signOut } = useAuth()
+  const { username, avatarUrl, updatePassword, signOut } = useAuth()
   const { theme } = useTheme()
+  const [avatarDialogOpen, setAvatarDialogOpen] = React.useState(false)
   const {
     settings,
     patchSettings,
@@ -305,6 +309,36 @@ export function SettingsView({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* Avatar Profile Row */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <UserAvatar username={username} avatarUrl={avatarUrl} size="lg" />
+              <div className="min-w-0">
+                <p className="truncate font-mono text-sm font-semibold text-foreground">
+                  @{username ?? 'user'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {avatarUrl
+                    ? 'Đang sử dụng avatar tùy chỉnh (đồng bộ Supabase)'
+                    : 'Đang dùng avatar mặc định theo chữ cái đầu'}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setAvatarDialogOpen(true)}
+              data-testid="settings-change-avatar-btn"
+              className="gap-1.5 text-xs shrink-0"
+            >
+              <Camera className="size-3.5" />
+              Đổi Avatar
+            </Button>
+          </div>
+
+          <Separator />
+
           <form onSubmit={handleChangePassword} className="space-y-3">
             <div className="text-xs font-medium text-foreground flex items-center gap-1.5">
               <KeyRound className="size-3.5 text-muted-foreground" />
@@ -809,6 +843,9 @@ export function SettingsView({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Avatar Picker Dialog */}
+      <AvatarPickerDialog open={avatarDialogOpen} onOpenChange={setAvatarDialogOpen} />
 
       {/* Clear All Data Confirmation */}
       <AlertDialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
