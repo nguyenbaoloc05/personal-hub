@@ -3,6 +3,7 @@ import {
   Calendar,
   CheckSquare,
   CornerDownLeft,
+  Cpu,
   GraduationCap,
   Inbox,
   Maximize2,
@@ -11,6 +12,7 @@ import {
   Search,
   Settings,
   Sun,
+  Terminal,
   Timer,
 } from 'lucide-react'
 import {
@@ -117,6 +119,16 @@ export function QuickCaptureDialog({
   const commands = React.useMemo(
     () => [
       {
+        id: 'nav-dashboard',
+        label: 'Đi tới Command Center (HUD & Dock)',
+        keywords: 'dashboard command center hud dock scratchpad home',
+        icon: Terminal,
+        action: () => {
+          onNavigate('dashboard')
+          onOpenChange(false)
+        },
+      },
+      {
         id: 'nav-todo',
         label: 'Đi tới Nhiệm vụ (To-do List)',
         keywords: 'todo task nhiem vu inbox today',
@@ -149,10 +161,20 @@ export function QuickCaptureDialog({
       {
         id: 'nav-study',
         label: 'Đi tới Study Tracker & Thống kê',
-        keywords: 'study tracker mon hoc do an analytics thong ke',
+        keywords: 'study tracker mon hoc do an analytics thong ke heatmap streak',
         icon: GraduationCap,
         action: () => {
           onNavigate('study')
+          onOpenChange(false)
+        },
+      },
+      {
+        id: 'nav-ai',
+        label: 'Đi tới AI Workbench (Quota & Prompt Staging)',
+        keywords: 'ai workbench quota cooldown token prompt chatgpt gemini claude antigravity',
+        icon: Cpu,
+        action: () => {
+          onNavigate('ai')
           onOpenChange(false)
         },
       },

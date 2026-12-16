@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '@/db/database'
+import { db, ensureDefaultAiTools } from '@/db/database'
+import { setAiToolStatus } from '@/db/mutations'
 import type { NavTab, Task } from '@/db/types'
 import { AppShell, type MiniTimerInfo } from '@/components/layout/AppShell'
 import { getTodayKey } from '@/lib/date'
@@ -12,14 +13,40 @@ import { PomodoroView } from '@/features/pomodoro/PomodoroView'
 import { FocusModeOverlay } from '@/features/pomodoro/FocusModeOverlay'
 import { StudyView } from '@/features/study/StudyView'
 import { SettingsView } from '@/features/settings/SettingsView'
+import { CommandCenterView } from '@/features/command-center/CommandCenterView'
+import { WORK_LAUNCH_ITEMS } from '@/features/command-center/launchConfig'
+import { AiWorkbenchView } from '@/features/ai-workbench/AiWorkbenchView'
 
 export default function App() {
-  const [activeTab, setActiveTab] = React.useState<NavTab>('todo')
+  const [activeTab, setActiveTab] = React.useState<NavTab>('dashboard')
   const [quickCaptureOpen, setQuickCaptureOpen] = React.useState(false)
+
+  // Ensure default 4 AI tools exist on first launch
+  React.useEffect(() => {
+    void ensureDefaultAiTools()
+  }, [])
 
   const tasks = useLiveQuery(() => db.tasks.toArray(), []) ?? []
   const courses = useLiveQuery(() => db.courses.toArray(), []) ?? []
   const sessions = useLiveQuery(() => db.pomodoroSessions.toArray(), []) ?? []
+  const timeBlocks = useLiveQuery(() => db.timeBlocks.toArray(), []) ?? []
+  const scratchpadNotes = useLiveQuery(() => db.scratchpadNotes.toArray(), []) ?? []
+  const aiTools = useLiveQuery(() => db.aiTools.toArray(), []) ?? []
+
+  // Background check to auto-reset expired AI tool cooldowns even when outside AI Workbench tab
+  React.useEffect(() => {
+    const checkExpired = () => {
+      const now = Date.now()
+      for (const tool of aiTools) {
+        if (tool.status === 'cooldown' && tool.cooldownUntil !== null && now >= tool.cooldownUntil) {
+          void setAiToolStatus(tool.id, 'ready')
+        }
+      }
+    }
+    checkExpired()
+    const id = window.setInterval(checkExpired, 15_000)
+    return () => window.clearInterval(id)
+  }, [aiTools])
 
   const pomodoro = usePomodoro()
   const todayKey = getTodayKey()
@@ -33,13 +60,33 @@ export default function App() {
     [tasks, todayKey],
   )
 
-  // Global keyboard shortcuts (Ctrl+K for Quick Capture, 1-4 for navigation)
+  // Global keyboard shortcuts:
+  // - Ctrl+K: Quick Capture & Command Palette
+  // - Alt+1..Alt+4: Quick Launch Work URLs in new tab
+  // - 1..6: Switch main tabs (when not typing in inputs)
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setQuickCaptureOpen((prev) => !prev)
         return
+      }
+
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const digit =
+          e.key >= '1' && e.key <= '4'
+            ? e.key
+            : e.code.startsWith('Digit')
+              ? e.code.slice(5)
+              : null
+        if (digit) {
+          const item = WORK_LAUNCH_ITEMS.find((entry) => entry.shortcutDigit === digit)
+          if (item) {
+            e.preventDefault()
+            window.open(item.url, '_blank', 'noopener,noreferrer')
+            return
+          }
+        }
       }
 
       if (pomodoro.state.focusMode) return
@@ -53,10 +100,12 @@ export default function App() {
           target.isContentEditable)
       if (isEditing || e.ctrlKey || e.metaKey || e.altKey) return
 
-      if (e.key === '1') setActiveTab('todo')
-      else if (e.key === '2') setActiveTab('pomodoro')
-      else if (e.key === '3') setActiveTab('study')
-      else if (e.key === '4') setActiveTab('settings')
+      if (e.key === '1') setActiveTab('dashboard')
+      else if (e.key === '2') setActiveTab('todo')
+      else if (e.key === '3') setActiveTab('pomodoro')
+      else if (e.key === '4') setActiveTab('study')
+      else if (e.key === '5') setActiveTab('ai')
+      else if (e.key === '6') setActiveTab('settings')
     }
 
     window.addEventListener('keydown', handleKeyDown)
@@ -91,6 +140,19 @@ export default function App() {
       inboxCount={inboxCount}
       miniTimer={miniTimer}
     >
+      {activeTab === 'dashboard' && (
+        <CommandCenterView
+          tasks={tasks}
+          courses={courses}
+          sessions={sessions}
+          timeBlocks={timeBlocks}
+          scratchpadNotes={scratchpadNotes}
+          onNavigate={setActiveTab}
+          onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+          onStartPomodoroForTask={handleStartPomodoroForTask}
+        />
+      )}
+
       {activeTab === 'todo' && (
         <TodoView
           tasks={tasks}
@@ -116,11 +178,16 @@ export default function App() {
         />
       )}
 
+      {activeTab === 'ai' && <AiWorkbenchView tools={aiTools} />}
+
       {activeTab === 'settings' && (
         <SettingsView
           taskCount={tasks.length}
           courseCount={courses.length}
           sessionCount={sessions.length}
+          timeBlockCount={timeBlocks.length}
+          scratchpadCount={scratchpadNotes.length}
+          aiToolCount={aiTools.length}
         />
       )}
 

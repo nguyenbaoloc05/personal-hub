@@ -16,7 +16,8 @@ export type PomodoroPhase = 'focus' | 'break'
 export type PomodoroStatus = 'idle' | 'running' | 'paused'
 export type ThemeMode = 'dark' | 'light'
 
-export type NavTab = 'todo' | 'pomodoro' | 'study' | 'settings'
+export type NavTab = 'dashboard' | 'todo' | 'pomodoro' | 'study' | 'ai' | 'settings'
+export type AiToolStatus = 'ready' | 'low' | 'cooldown'
 
 export interface Subtask {
   id: string
@@ -80,6 +81,7 @@ export interface AppSettings {
   pomodoroPreset: PomodoroPreset
   focusMinutes: number
   breakMinutes: number
+  dailyFocusGoalMinutes: number
 }
 
 export interface ActivePomodoroState {
@@ -92,6 +94,41 @@ export interface ActivePomodoroState {
   remainingMs: number
   plannedDurationMs: number
   focusMode: boolean
+}
+
+export interface TimeBlock {
+  id: string
+  dateKey: string // YYYY-MM-DD local date
+  title: string
+  startTime: string // HH:mm (24h)
+  endTime: string // HH:mm (24h)
+  category: TaskCategory
+  createdAt: number
+  updatedAt: number
+}
+
+export interface ScratchpadNote {
+  id: string
+  content: string
+  createdAt: number
+  updatedAt: number
+}
+
+export interface AiTool {
+  id: string
+  name: string
+  note: string
+  status: AiToolStatus
+  cooldownUntil: number | null
+  cooldownLabel: string | null
+  createdAt: number
+  updatedAt: number
+}
+
+export interface AiPromptDraft {
+  context: string
+  request: string
+  updatedAt: number
 }
 
 export interface AppStateEntry {
@@ -107,6 +144,10 @@ export interface BackupPayload {
     tasks: Task[]
     courses: Course[]
     pomodoroSessions: PomodoroSession[]
+    timeBlocks?: TimeBlock[]
+    scratchpadNotes?: ScratchpadNote[]
+    aiTools?: AiTool[]
+    aiPromptDraft?: AiPromptDraft
     settings?: AppSettings
   }
 }
@@ -117,6 +158,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pomodoroPreset: '25-5',
   focusMinutes: 25,
   breakMinutes: 5,
+  dailyFocusGoalMinutes: 60,
+}
+
+export const DEFAULT_AI_PROMPT_DRAFT: AiPromptDraft = {
+  context: '',
+  request: '',
+  updatedAt: 0,
 }
 
 export const DEFAULT_ACTIVE_POMODORO: ActivePomodoroState = {

@@ -3,25 +3,40 @@ import {
   COURSE_COLORS,
   COURSE_TYPES,
   DEFAULT_ACTIVE_POMODORO,
+  DEFAULT_AI_PROMPT_DRAFT,
   DEFAULT_SETTINGS,
   TASK_CATEGORIES,
   TASK_PRIORITIES,
+  type AiPromptDraft,
+  type AiTool,
   type AppSettings,
   type BackupPayload,
   type Course,
   type PomodoroSession,
+  type ScratchpadNote,
   type Task,
+  type TimeBlock,
 } from './types'
 
-export const BACKUP_SCHEMA_VERSION = 1
+export const BACKUP_SCHEMA_VERSION = 3
 
 export async function createBackupPayload(): Promise<BackupPayload> {
-  const [tasks, courses, pomodoroSessions, settings] = await Promise.all([
-    db.tasks.toArray(),
-    db.courses.toArray(),
-    db.pomodoroSessions.toArray(),
-    getSettings(),
-  ])
+  const [tasks, courses, pomodoroSessions, timeBlocks, scratchpadNotes, aiTools, draftRow, settings] =
+    await Promise.all([
+      db.tasks.toArray(),
+      db.courses.toArray(),
+      db.pomodoroSessions.toArray(),
+      db.timeBlocks.toArray(),
+      db.scratchpadNotes.toArray(),
+      db.aiTools.toArray(),
+      db.appState.get(APP_STATE_KEYS.AI_PROMPT_DRAFT),
+      getSettings(),
+    ])
+
+  const aiPromptDraft: AiPromptDraft =
+    draftRow && typeof draftRow.value === 'object' && draftRow.value !== null
+      ? { ...DEFAULT_AI_PROMPT_DRAFT, ...(draftRow.value as Partial<AiPromptDraft>) }
+      : { ...DEFAULT_AI_PROMPT_DRAFT }
 
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -31,6 +46,10 @@ export async function createBackupPayload(): Promise<BackupPayload> {
       tasks,
       courses,
       pomodoroSessions,
+      timeBlocks,
+      scratchpadNotes,
+      aiTools,
+      aiPromptDraft,
       settings,
     },
   }
@@ -68,7 +87,10 @@ function sanitizeTask(raw: unknown): Task | null {
 
   const subtasks = Array.isArray(raw.subtasks)
     ? raw.subtasks
-        .filter((s): s is Record<string, unknown> => isObject(s) && typeof s.id === 'string' && typeof s.title === 'string')
+        .filter(
+          (s): s is Record<string, unknown> =>
+            isObject(s) && typeof s.id === 'string' && typeof s.title === 'string',
+        )
         .map((s) => ({
           id: s.id as string,
           title: s.title as string,
@@ -109,7 +131,10 @@ function sanitizeCourse(raw: unknown): Course | null {
 
   const milestones = Array.isArray(raw.milestones)
     ? raw.milestones
-        .filter((m): m is Record<string, unknown> => isObject(m) && typeof m.id === 'string' && typeof m.title === 'string')
+        .filter(
+          (m): m is Record<string, unknown> =>
+            isObject(m) && typeof m.id === 'string' && typeof m.title === 'string',
+        )
         .map((m) => ({
           id: m.id as string,
           title: m.title as string,
@@ -158,10 +183,74 @@ function sanitizeSession(raw: unknown): PomodoroSession | null {
   }
 }
 
+const TIME_RE = /^\d{2}:\d{2}$/
+
+function sanitizeTimeBlock(raw: unknown): TimeBlock | null {
+  if (!isObject(raw)) return null
+  if (
+    typeof raw.id !== 'string' ||
+    typeof raw.dateKey !== 'string' ||
+    typeof raw.title !== 'string' ||
+    typeof raw.startTime !== 'string' ||
+    typeof raw.endTime !== 'string'
+  ) {
+    return null
+  }
+  if (!TIME_RE.test(raw.startTime) || !TIME_RE.test(raw.endTime)) return null
+  const category = TASK_CATEGORIES.includes(raw.category as Task['category'])
+    ? (raw.category as Task['category'])
+    : 'Đồ án'
+  const now = Date.now()
+  return {
+    id: raw.id,
+    dateKey: raw.dateKey,
+    title: raw.title,
+    startTime: raw.startTime,
+    endTime: raw.endTime,
+    category,
+    createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : now,
+    updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : now,
+  }
+}
+
+function sanitizeScratchpadNote(raw: unknown): ScratchpadNote | null {
+  if (!isObject(raw)) return null
+  if (typeof raw.id !== 'string' || typeof raw.content !== 'string') return null
+  const now = Date.now()
+  return {
+    id: raw.id,
+    content: raw.content,
+    createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : now,
+    updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : now,
+  }
+}
+
+function sanitizeAiTool(raw: unknown): AiTool | null {
+  if (!isObject(raw)) return null
+  if (typeof raw.id !== 'string' || typeof raw.name !== 'string') return null
+  const status =
+    raw.status === 'low' || raw.status === 'cooldown' ? raw.status : 'ready'
+  const now = Date.now()
+  return {
+    id: raw.id,
+    name: raw.name,
+    note: typeof raw.note === 'string' ? raw.note : '',
+    status,
+    cooldownUntil: typeof raw.cooldownUntil === 'number' ? raw.cooldownUntil : null,
+    cooldownLabel: typeof raw.cooldownLabel === 'string' ? raw.cooldownLabel : null,
+    createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : now,
+    updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : now,
+  }
+}
+
 export interface ParsedBackup {
   tasks: Task[]
   courses: Course[]
   pomodoroSessions: PomodoroSession[]
+  timeBlocks: TimeBlock[]
+  scratchpadNotes: ScratchpadNote[]
+  aiTools: AiTool[]
+  aiPromptDraft?: AiPromptDraft
   settings?: AppSettings
 }
 
@@ -178,7 +267,11 @@ export function parseAndValidateBackup(jsonText: string): ParsedBackup {
   }
 
   const data = parsed.data
-  if (!Array.isArray(data.tasks) || !Array.isArray(data.courses) || !Array.isArray(data.pomodoroSessions)) {
+  if (
+    !Array.isArray(data.tasks) ||
+    !Array.isArray(data.courses) ||
+    !Array.isArray(data.pomodoroSessions)
+  ) {
     throw new Error('File backup thiếu danh sách tasks, courses hoặc pomodoroSessions.')
   }
 
@@ -187,6 +280,29 @@ export function parseAndValidateBackup(jsonText: string): ParsedBackup {
   const pomodoroSessions = data.pomodoroSessions
     .map(sanitizeSession)
     .filter((s): s is PomodoroSession => s !== null)
+  const timeBlocks = Array.isArray(data.timeBlocks)
+    ? data.timeBlocks.map(sanitizeTimeBlock).filter((b): b is TimeBlock => b !== null)
+    : []
+  const scratchpadNotes = Array.isArray(data.scratchpadNotes)
+    ? data.scratchpadNotes
+        .map(sanitizeScratchpadNote)
+        .filter((n): n is ScratchpadNote => n !== null)
+    : []
+  const aiTools = Array.isArray(data.aiTools)
+    ? data.aiTools.map(sanitizeAiTool).filter((t): t is AiTool => t !== null)
+    : []
+
+  let aiPromptDraft: AiPromptDraft | undefined
+  if (isObject(data.aiPromptDraft)) {
+    aiPromptDraft = {
+      context: typeof data.aiPromptDraft.context === 'string' ? data.aiPromptDraft.context : '',
+      request: typeof data.aiPromptDraft.request === 'string' ? data.aiPromptDraft.request : '',
+      updatedAt:
+        typeof data.aiPromptDraft.updatedAt === 'number'
+          ? data.aiPromptDraft.updatedAt
+          : Date.now(),
+    }
+  }
 
   let settings: AppSettings | undefined
   if (isObject(data.settings)) {
@@ -209,41 +325,82 @@ export function parseAndValidateBackup(jsonText: string): ParsedBackup {
         typeof data.settings.breakMinutes === 'number' && data.settings.breakMinutes >= 1
           ? Math.min(60, Math.round(data.settings.breakMinutes))
           : 5,
+      dailyFocusGoalMinutes:
+        typeof data.settings.dailyFocusGoalMinutes === 'number' &&
+        data.settings.dailyFocusGoalMinutes >= 10
+          ? Math.min(480, Math.round(data.settings.dailyFocusGoalMinutes))
+          : 60,
     }
   }
 
-  return { tasks, courses, pomodoroSessions, settings }
+  return {
+    tasks,
+    courses,
+    pomodoroSessions,
+    timeBlocks,
+    scratchpadNotes,
+    aiTools,
+    aiPromptDraft,
+    settings,
+  }
 }
 
 export async function importBackupData(
   backup: ParsedBackup,
   mode: 'merge' | 'replace',
-): Promise<{ tasks: number; courses: number; sessions: number }> {
+): Promise<{
+  tasks: number
+  courses: number
+  sessions: number
+  timeBlocks: number
+  scratchpadNotes: number
+  aiTools: number
+}> {
   await db.transaction(
     'rw',
-    db.tasks,
-    db.courses,
-    db.pomodoroSessions,
-    db.appState,
+    [
+      db.tasks,
+      db.courses,
+      db.pomodoroSessions,
+      db.timeBlocks,
+      db.scratchpadNotes,
+      db.aiTools,
+      db.appState,
+    ],
     async () => {
       if (mode === 'replace') {
         await db.tasks.clear()
         await db.courses.clear()
         await db.pomodoroSessions.clear()
+        await db.timeBlocks.clear()
+        await db.scratchpadNotes.clear()
+        if (backup.aiTools.length > 0) {
+          await db.aiTools.clear()
+        }
         await db.appState.put({
           key: APP_STATE_KEYS.ACTIVE_POMODORO,
           value: { ...DEFAULT_ACTIVE_POMODORO },
         })
       }
 
-      if (backup.courses.length > 0) {
-        await db.courses.bulkPut(backup.courses)
-      }
-      if (backup.tasks.length > 0) {
-        await db.tasks.bulkPut(backup.tasks)
-      }
+      if (backup.courses.length > 0) await db.courses.bulkPut(backup.courses)
+      if (backup.tasks.length > 0) await db.tasks.bulkPut(backup.tasks)
       if (backup.pomodoroSessions.length > 0) {
         await db.pomodoroSessions.bulkPut(backup.pomodoroSessions)
+      }
+      if (backup.timeBlocks.length > 0) await db.timeBlocks.bulkPut(backup.timeBlocks)
+      if (backup.scratchpadNotes.length > 0) {
+        await db.scratchpadNotes.bulkPut(backup.scratchpadNotes)
+      }
+      if (backup.aiTools.length > 0) {
+        await db.aiTools.bulkPut(backup.aiTools)
+        await db.appState.put({ key: APP_STATE_KEYS.AI_TOOLS_INITIALIZED, value: true })
+      }
+      if (backup.aiPromptDraft && mode === 'replace') {
+        await db.appState.put({
+          key: APP_STATE_KEYS.AI_PROMPT_DRAFT,
+          value: backup.aiPromptDraft,
+        })
       }
       if (backup.settings && mode === 'replace') {
         await db.appState.put({
@@ -258,23 +415,37 @@ export async function importBackupData(
     tasks: backup.tasks.length,
     courses: backup.courses.length,
     sessions: backup.pomodoroSessions.length,
+    timeBlocks: backup.timeBlocks.length,
+    scratchpadNotes: backup.scratchpadNotes.length,
+    aiTools: backup.aiTools.length,
   }
 }
 
 export async function clearAllUserData(): Promise<void> {
   await db.transaction(
     'rw',
-    db.tasks,
-    db.courses,
-    db.pomodoroSessions,
-    db.appState,
+    [
+      db.tasks,
+      db.courses,
+      db.pomodoroSessions,
+      db.timeBlocks,
+      db.scratchpadNotes,
+      db.aiTools,
+      db.appState,
+    ],
     async () => {
       await db.tasks.clear()
       await db.courses.clear()
       await db.pomodoroSessions.clear()
+      await db.timeBlocks.clear()
+      await db.scratchpadNotes.clear()
       await db.appState.put({
         key: APP_STATE_KEYS.ACTIVE_POMODORO,
         value: { ...DEFAULT_ACTIVE_POMODORO },
+      })
+      await db.appState.put({
+        key: APP_STATE_KEYS.AI_PROMPT_DRAFT,
+        value: { ...DEFAULT_AI_PROMPT_DRAFT },
       })
     },
   )

@@ -16,6 +16,7 @@ import { COURSE_TYPES, type Course, type CourseType, type PomodoroSession, type 
 import { deleteCourse } from '@/db/mutations'
 import { seedSampleData } from '@/db/seed'
 import { FocusStatsPanel } from '@/features/analytics/FocusStatsPanel'
+import { DeskTelemetryPanel } from '@/features/analytics/DeskTelemetryPanel'
 import { CourseCard } from './CourseCard'
 import { CourseEditorDialog } from './CourseEditorDialog'
 import { TaskEditorDialog } from '@/features/todo/TaskEditorDialog'
@@ -116,6 +117,9 @@ export function StudyView({
 
       {/* Analytics Panel (Today / This Week Focus Minutes + 7-day chart) */}
       <FocusStatsPanel sessions={sessions} courses={courses} tasks={tasks} />
+
+      {/* Laptop Desk Telemetry (12-Week GitHub Heatmap & Daily Minimum Streak) */}
+      <DeskTelemetryPanel sessions={sessions} tasks={tasks} courses={courses} />
 
       {/* Upcoming Deadlines Countdown Strip */}
       {upcomingDeadlines.length > 0 && (

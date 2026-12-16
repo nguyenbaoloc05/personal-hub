@@ -171,7 +171,7 @@ export function TodoView({
       </div>
 
       {/* Primary Filter Tabs (Today / Upcoming / Inbox / All / Done) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
         {FILTER_TABS.map((tab) => {
           const Icon = tab.icon
           const active = filter === tab.id

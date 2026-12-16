@@ -3,6 +3,7 @@ import {
   Bell,
   Database,
   Download,
+  Flame,
   Keyboard,
   Moon,
   Sun,
@@ -17,6 +18,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -45,11 +47,37 @@ interface SettingsViewProps {
   taskCount: number
   courseCount: number
   sessionCount: number
+  timeBlockCount: number
+  scratchpadCount: number
+  aiToolCount: number
 }
 
-export function SettingsView({ taskCount, courseCount, sessionCount }: SettingsViewProps) {
+export function SettingsView({
+  taskCount,
+  courseCount,
+  sessionCount,
+  timeBlockCount,
+  scratchpadCount,
+  aiToolCount,
+}: SettingsViewProps) {
   const { theme, settings, setTheme, patchSettings } = useTheme()
   const { toast } = useToast()
+
+  const [goalInput, setGoalInput] = React.useState(String(settings.dailyFocusGoalMinutes))
+
+  React.useEffect(() => {
+    setGoalInput(String(settings.dailyFocusGoalMinutes))
+  }, [settings.dailyFocusGoalMinutes])
+
+  const applyDailyGoal = async (mins: number) => {
+    const clamped = Math.min(480, Math.max(10, Math.round(mins)))
+    setGoalInput(String(clamped))
+    await patchSettings({ dailyFocusGoalMinutes: clamped })
+    toast({
+      title: `Đã cập nhật Daily Minimum Goal: ${clamped} phút/ngày`,
+      variant: 'success',
+    })
+  }
 
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const [pendingBackup, setPendingBackup] = React.useState<{
@@ -109,7 +137,7 @@ export function SettingsView({ taskCount, courseCount, sessionCount }: SettingsV
           importMode === 'replace'
             ? 'Đã ghi đè dữ liệu từ file JSON'
             : 'Đã gộp dữ liệu từ file JSON',
-        description: `${result.tasks} tasks, ${result.courses} môn học/đồ án, ${result.sessions} phiên Pomodoro.`,
+        description: `${result.tasks} tasks, ${result.courses} môn học, ${result.sessions} phiên Pomodoro, ${result.timeBlocks} time-blocks, ${result.scratchpadNotes} ghi chú.`,
         variant: 'success',
       })
       setPendingBackup(null)
@@ -130,7 +158,7 @@ export function SettingsView({ taskCount, courseCount, sessionCount }: SettingsV
       const res = await seedSampleData()
       toast({
         title: 'Đã nạp dữ liệu mẫu',
-        description: `Thêm ${res.coursesAdded} môn học/đồ án, ${res.tasksAdded} tasks và ${res.sessionsAdded} phiên Pomodoro.`,
+        description: `Thêm ${res.coursesAdded} môn học, ${res.tasksAdded} tasks, ${res.sessionsAdded} phiên Pomodoro, ${res.timeBlocksAdded} time-blocks và ${res.notesAdded} ghi chú.`,
         variant: 'success',
       })
     } finally {
@@ -222,6 +250,56 @@ export function SettingsView({ taskCount, courseCount, sessionCount }: SettingsV
               />
             </div>
           </div>
+          <Separator />
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <Flame className="mt-0.5 size-4 shrink-0 text-amber-500" />
+              <div>
+                <p className="text-sm font-medium">Mục tiêu Daily Minimum Streak (phút/ngày)</p>
+                <p className="text-xs text-muted-foreground">
+                  Ngưỡng phút tập trung tối thiểu mỗi ngày để tính chuỗi streak và mức đậm nhất trên
+                  Heatmap 12 tuần.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {[30, 45, 60, 90, 120].map((preset) => (
+                <Button
+                  key={preset}
+                  type="button"
+                  size="sm"
+                  variant={settings.dailyFocusGoalMinutes === preset ? 'default' : 'outline'}
+                  onClick={() => void applyDailyGoal(preset)}
+                  className="h-7 px-2 font-mono text-xs"
+                >
+                  {preset}m
+                </Button>
+              ))}
+              <Input
+                type="number"
+                min={10}
+                max={480}
+                value={goalInput}
+                data-testid="daily-goal-input"
+                onChange={(e) => setGoalInput(e.target.value)}
+                onBlur={() => {
+                  const parsed = Number(goalInput)
+                  if (Number.isFinite(parsed) && parsed !== settings.dailyFocusGoalMinutes) {
+                    void applyDailyGoal(parsed)
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const parsed = Number(goalInput)
+                    if (Number.isFinite(parsed)) void applyDailyGoal(parsed)
+                  }
+                }}
+                aria-label="Mục tiêu phút tập trung mỗi ngày"
+                className="h-7 w-16 font-mono text-xs"
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -230,9 +308,17 @@ export function SettingsView({ taskCount, courseCount, sessionCount }: SettingsV
         <CardHeader>
           <CardTitle>Quản lý Dữ liệu (IndexedDB)</CardTitle>
           <CardDescription>
-            Hiện có <strong className="text-foreground tabular-nums">{taskCount}</strong> nhiệm vụ,{' '}
-            <strong className="text-foreground tabular-nums">{courseCount}</strong> môn học/đồ án và{' '}
-            <strong className="text-foreground tabular-nums">{sessionCount}</strong> phiên Pomodoro.
+            Hiện có <strong className="text-foreground font-mono tabular-nums">{taskCount}</strong>{' '}
+            tasks, <strong className="text-foreground font-mono tabular-nums">{courseCount}</strong>{' '}
+            môn học,{' '}
+            <strong className="text-foreground font-mono tabular-nums">{sessionCount}</strong> phiên
+            Pomodoro,{' '}
+            <strong className="text-foreground font-mono tabular-nums">{timeBlockCount}</strong>{' '}
+            time-blocks,{' '}
+            <strong className="text-foreground font-mono tabular-nums">{scratchpadCount}</strong>{' '}
+            ghi chú Scratchpad và{' '}
+            <strong className="text-foreground font-mono tabular-nums">{aiToolCount}</strong> công cụ
+            AI.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -331,9 +417,9 @@ export function SettingsView({ taskCount, courseCount, sessionCount }: SettingsV
           <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
             {[
               { key: 'Ctrl + K', desc: 'Mở Quick Capture & Command Palette' },
-              { key: '1 / 2 / 3 / 4', desc: 'Chuyển nhanh Tasks / Pomodoro / Study / Cài đặt' },
-              { key: 'Space', desc: 'Bắt đầu / Tạm dừng trong trang Pomodoro & Focus Mode' },
-              { key: 'F / Esc', desc: 'Bật hoặc thoát Focus Mode toàn màn hình' },
+              { key: 'Alt + 1..4', desc: 'Mở nhanh Blackboard, Gmail, ChatGPT, Gemini' },
+              { key: '1–6', desc: 'Chuyển Command Center / Tasks / Pomodoro / Study / AI / Cài đặt' },
+              { key: 'Space / F / Esc', desc: 'Chạy-dừng Pomodoro & bật/thoát Focus Mode' },
             ].map((item) => (
               <div
                 key={item.key}

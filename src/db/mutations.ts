@@ -1,14 +1,19 @@
-import { db } from './database'
+import { APP_STATE_KEYS, db } from './database'
 import type {
+  AiPromptDraft,
+  AiTool,
   Course,
   CourseColor,
   CourseType,
   Milestone,
+  PomodoroSession,
   ProgressMode,
+  ScratchpadNote,
   Subtask,
   Task,
   TaskCategory,
   TaskPriority,
+  TimeBlock,
 } from './types'
 import { createId } from '@/lib/utils'
 
@@ -152,4 +157,154 @@ export async function deleteCourse(id: string): Promise<void> {
     await db.courses.delete(id)
     await db.tasks.where('courseId').equals(id).modify({ courseId: null, updatedAt: Date.now() })
   })
+}
+
+export interface CreateTimeBlockInput {
+  dateKey: string
+  title: string
+  startTime: string
+  endTime: string
+  category?: TaskCategory
+}
+
+export async function createTimeBlock(input: CreateTimeBlockInput): Promise<TimeBlock> {
+  const now = Date.now()
+  const block: TimeBlock = {
+    id: createId(),
+    dateKey: input.dateKey,
+    title: input.title.trim(),
+    startTime: input.startTime,
+    endTime: input.endTime,
+    category: input.category ?? 'Đồ án',
+    createdAt: now,
+    updatedAt: now,
+  }
+  await db.timeBlocks.add(block)
+  return block
+}
+
+export async function updateTimeBlock(
+  id: string,
+  patch: Partial<Omit<TimeBlock, 'id' | 'createdAt'>>,
+): Promise<void> {
+  await db.timeBlocks.update(id, {
+    ...patch,
+    updatedAt: Date.now(),
+  })
+}
+
+export async function deleteTimeBlock(id: string): Promise<void> {
+  await db.timeBlocks.delete(id)
+}
+
+export async function createScratchpadNote(content = ''): Promise<ScratchpadNote> {
+  const now = Date.now()
+  const note: ScratchpadNote = {
+    id: createId(),
+    content,
+    createdAt: now,
+    updatedAt: now,
+  }
+  await db.scratchpadNotes.add(note)
+  return note
+}
+
+export async function updateScratchpadNote(id: string, content: string): Promise<void> {
+  await db.scratchpadNotes.update(id, {
+    content,
+    updatedAt: Date.now(),
+  })
+}
+
+export async function deleteScratchpadNote(id: string): Promise<void> {
+  await db.scratchpadNotes.delete(id)
+}
+
+export async function createAiTool(input: { name: string; note?: string }): Promise<AiTool> {
+  const now = Date.now()
+  const tool: AiTool = {
+    id: createId(),
+    name: input.name.trim(),
+    note: input.note?.trim() ?? '',
+    status: 'ready',
+    cooldownUntil: null,
+    cooldownLabel: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+  await db.aiTools.add(tool)
+  return tool
+}
+
+export async function startAiToolCooldown(
+  id: string,
+  cooldownUntil: number,
+  cooldownLabel: string,
+): Promise<void> {
+  await db.aiTools.update(id, {
+    status: 'cooldown',
+    cooldownUntil,
+    cooldownLabel,
+    updatedAt: Date.now(),
+  })
+}
+
+export async function setAiToolStatus(
+  id: string,
+  status: 'ready' | 'low',
+): Promise<void> {
+  await db.aiTools.update(id, {
+    status,
+    cooldownUntil: null,
+    cooldownLabel: null,
+    updatedAt: Date.now(),
+  })
+}
+
+export async function deleteAiTool(id: string): Promise<void> {
+  await db.aiTools.delete(id)
+}
+
+export async function saveAiPromptDraft(context: string, request: string): Promise<void> {
+  const value: AiPromptDraft = {
+    context,
+    request,
+    updatedAt: Date.now(),
+  }
+  await db.appState.put({
+    key: APP_STATE_KEYS.AI_PROMPT_DRAFT,
+    value,
+  })
+}
+
+export interface AddManualSessionInput {
+  minutes: number
+  dateKey: string
+  label?: string
+  taskId?: string | null
+  courseId?: string | null
+}
+
+export async function addManualFocusSession(
+  input: AddManualSessionInput,
+): Promise<PomodoroSession> {
+  const mins = Math.min(360, Math.max(1, Math.round(input.minutes)))
+  const task = input.taskId ? await db.tasks.get(input.taskId) : undefined
+  const courseId = input.courseId ?? task?.courseId ?? null
+  const label = input.label?.trim() || task?.title || 'Manual Focus Session'
+
+  const session: PomodoroSession = {
+    id: createId(),
+    taskId: task?.id ?? null,
+    taskTitleSnapshot: label,
+    courseId,
+    categorySnapshot: task?.category ?? null,
+    mode: 'focus',
+    plannedMinutes: mins,
+    actualMinutes: mins,
+    completedAt: Date.now(),
+    dateKey: input.dateKey,
+  }
+  await db.pomodoroSessions.add(session)
+  return session
 }

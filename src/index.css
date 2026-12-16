@@ -52,25 +52,25 @@
 }
 
 .dark {
-  --background: oklch(0.125 0.004 285.82);
-  --foreground: oklch(0.965 0.002 286.37);
-  --card: oklch(0.155 0.005 285.82);
-  --card-foreground: oklch(0.965 0.002 286.37);
-  --popover: oklch(0.165 0.006 285.82);
-  --popover-foreground: oklch(0.965 0.002 286.37);
-  --primary: oklch(0.95 0.003 286.37);
-  --primary-foreground: oklch(0.145 0.005 285.82);
-  --secondary: oklch(0.215 0.006 285.88);
-  --secondary-foreground: oklch(0.965 0.002 286.37);
-  --muted: oklch(0.205 0.006 285.88);
-  --muted-foreground: oklch(0.66 0.012 285.94);
-  --accent: oklch(0.23 0.007 285.88);
-  --accent-foreground: oklch(0.965 0.002 286.37);
+  --background: oklch(0.112 0.005 265);
+  --foreground: oklch(0.965 0.003 265);
+  --card: oklch(0.145 0.007 265);
+  --card-foreground: oklch(0.965 0.003 265);
+  --popover: oklch(0.155 0.008 265);
+  --popover-foreground: oklch(0.965 0.003 265);
+  --primary: oklch(0.955 0.004 265);
+  --primary-foreground: oklch(0.13 0.005 265);
+  --secondary: oklch(0.205 0.008 265);
+  --secondary-foreground: oklch(0.965 0.003 265);
+  --muted: oklch(0.195 0.007 265);
+  --muted-foreground: oklch(0.655 0.012 265);
+  --accent: oklch(0.22 0.009 265);
+  --accent-foreground: oklch(0.965 0.003 265);
   --destructive: oklch(0.62 0.22 25.33);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.25 0.006 285.88);
-  --input: oklch(0.26 0.006 285.88);
-  --ring: oklch(0.65 0.17 264);
+  --border: oklch(0.24 0.009 265);
+  --input: oklch(0.255 0.009 265);
+  --ring: oklch(0.68 0.16 250);
 }
 
 @layer base {
@@ -88,12 +88,32 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
-  /* Native date input color-scheme alignment */
-  .dark input[type="date"] {
+  /* Native date & time input color-scheme alignment */
+  .dark input[type="date"],
+  .dark input[type="time"] {
     color-scheme: dark;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Sleek Command Center Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.32 0.008 265) transparent;
+}
+
+:root:not(.dark) * {
+  scrollbar-color: oklch(0.78 0.006 265) transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

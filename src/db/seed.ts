@@ -1,12 +1,21 @@
 import { addDaysToKey, getTodayKey } from '@/lib/date'
 import { createId } from '@/lib/utils'
 import { db } from './database'
-import type { Course, PomodoroSession, Task } from './types'
+import type { Course, PomodoroSession, ScratchpadNote, Task, TimeBlock } from './types'
+
+function formatMinutesAsHHMM(totalMinutes: number): string {
+  const clamped = Math.min(23 * 60 + 55, Math.max(0, Math.round(totalMinutes)))
+  const h = Math.floor(clamped / 60)
+  const m = clamped % 60
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
 
 export async function seedSampleData(): Promise<{
   coursesAdded: number
   tasksAdded: number
   sessionsAdded: number
+  timeBlocksAdded: number
+  notesAdded: number
 }> {
   const today = getTodayKey()
   const now = Date.now()
@@ -245,15 +254,110 @@ export async function seedSampleData(): Promise<{
     },
   ]
 
-  await db.transaction('rw', db.courses, db.tasks, db.pomodoroSessions, async () => {
-    await db.courses.bulkPut(courses)
-    await db.tasks.bulkPut(tasks)
-    await db.pomodoroSessions.bulkPut(sessions)
-  })
+  // Historical focus sessions across the past 12 weeks for rich Heatmap & Streak demo
+  const historicalOffsets: Array<{ daysAgo: number; minutes: number; label: string }> = [
+    { daysAgo: 1, minutes: 25, label: 'Deep Work: Đồ án Web' },
+    { daysAgo: 2, minutes: 50, label: 'Ôn tập Cấu trúc Dữ liệu' },
+    { daysAgo: 3, minutes: 25, label: 'Luyện tập Quy hoạch động' },
+    { daysAgo: 4, minutes: 75, label: 'Code module IndexedDB' },
+    { daysAgo: 6, minutes: 45, label: 'Đọc tài liệu Machine Learning' },
+    { daysAgo: 8, minutes: 90, label: 'Sprint hoàn thiện UI' },
+    { daysAgo: 9, minutes: 60, label: 'Giải bài tập thuật toán' },
+    { daysAgo: 11, minutes: 35, label: 'Review slide seminar' },
+    { daysAgo: 14, minutes: 80, label: 'Thiết kế hệ thống' },
+    { daysAgo: 16, minutes: 65, label: 'Lab Linear Regression' },
+    { daysAgo: 19, minutes: 50, label: 'Ôn thi giữa kỳ' },
+    { daysAgo: 22, minutes: 95, label: 'Deep Work: Đồ án' },
+    { daysAgo: 25, minutes: 40, label: 'Nghiên cứu React 19' },
+    { daysAgo: 30, minutes: 70, label: 'Luyện đề thuật toán' },
+    { daysAgo: 34, minutes: 100, label: 'Build prototype MVP' },
+    { daysAgo: 41, minutes: 60, label: 'Học TypeScript nâng cao' },
+    { daysAgo: 48, minutes: 45, label: 'Đọc paper AI' },
+    { daysAgo: 55, minutes: 85, label: 'Code đồ án môn học' },
+    { daysAgo: 63, minutes: 60, label: 'Chuẩn bị đề cương' },
+    { daysAgo: 72, minutes: 50, label: 'Tổng hợp tài liệu học kỳ' },
+  ]
+
+  for (const h of historicalOffsets) {
+    sessions.push({
+      id: createId(),
+      taskId: null,
+      taskTitleSnapshot: h.label,
+      courseId: courseWebId,
+      categorySnapshot: 'Học tập',
+      mode: 'focus',
+      plannedMinutes: h.minutes,
+      actualMinutes: h.minutes,
+      completedAt: now - h.daysAgo * 86_400_000,
+      dateKey: addDaysToKey(today, -h.daysAgo),
+    })
+  }
+
+  const nowDate = new Date()
+  const nowMinutes = nowDate.getHours() * 60 + nowDate.getMinutes()
+  const block1Start = Math.max(0, nowMinutes - 15)
+  const block1End = Math.min(23 * 60 + 40, Math.max(block1Start + 30, nowMinutes + 45))
+  const block2Start = Math.min(23 * 60 + 42, block1End + 15)
+  const block2End = Math.min(23 * 60 + 55, block2Start + 60)
+
+  const timeBlocks: TimeBlock[] = [
+    {
+      id: createId(),
+      dateKey: today,
+      title: 'Deep Work: Hoàn thiện báo cáo Đồ án Web',
+      startTime: formatMinutesAsHHMM(block1Start),
+      endTime: formatMinutesAsHHMM(block1End),
+      category: 'Đồ án',
+      createdAt: now - 3_600_000,
+      updatedAt: now,
+    },
+  ]
+
+  if (block2End > block2Start + 5) {
+    timeBlocks.push({
+      id: createId(),
+      dateKey: today,
+      title: 'Luyện giải 5 bài Đồ thị (Dijkstra & MST)',
+      startTime: formatMinutesAsHHMM(block2Start),
+      endTime: formatMinutesAsHHMM(block2End),
+      category: 'Học tập',
+      createdAt: now - 3_000_000,
+      updatedAt: now,
+    })
+  }
+
+  const scratchpadNotes: ScratchpadNote[] = [
+    {
+      id: createId(),
+      content: 'npm run build && git status -sb\n# Verify TypeScript + Vite bundle before push',
+      createdAt: now - 1_800_000,
+      updatedAt: now - 1_200_000,
+    },
+    {
+      id: createId(),
+      content: 'https://dexie.org/docs/Version/Version.stores()\nLuôn tăng db.version() khi thêm bảng mới vào IndexedDB.',
+      createdAt: now - 600_000,
+      updatedAt: now - 300_000,
+    },
+  ]
+
+  await db.transaction(
+    'rw',
+    [db.courses, db.tasks, db.pomodoroSessions, db.timeBlocks, db.scratchpadNotes],
+    async () => {
+      await db.courses.bulkPut(courses)
+      await db.tasks.bulkPut(tasks)
+      await db.pomodoroSessions.bulkPut(sessions)
+      await db.timeBlocks.bulkPut(timeBlocks)
+      await db.scratchpadNotes.bulkPut(scratchpadNotes)
+    },
+  )
 
   return {
     coursesAdded: courses.length,
     tasksAdded: tasks.length,
     sessionsAdded: sessions.length,
+    timeBlocksAdded: timeBlocks.length,
+    notesAdded: scratchpadNotes.length,
   }
 }

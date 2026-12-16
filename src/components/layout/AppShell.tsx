@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   CheckSquare,
+  Cpu,
   Timer,
   GraduationCap,
   Settings,
@@ -10,7 +11,7 @@ import {
   Play,
   Pause,
   Maximize2,
-  Sparkles,
+  Terminal,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTheme } from './ThemeProvider'
@@ -46,10 +47,12 @@ const NAV_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>
   shortcut: string
 }> = [
-  { id: 'todo', label: 'Nhiệm vụ', shortLabel: 'Tasks', icon: CheckSquare, shortcut: '1' },
-  { id: 'pomodoro', label: 'Pomodoro', shortLabel: 'Focus', icon: Timer, shortcut: '2' },
-  { id: 'study', label: 'Study Tracker', shortLabel: 'Study', icon: GraduationCap, shortcut: '3' },
-  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '4' },
+  { id: 'dashboard', label: 'Command Center', shortLabel: 'HUD', icon: Terminal, shortcut: '1' },
+  { id: 'todo', label: 'Nhiệm vụ', shortLabel: 'Tasks', icon: CheckSquare, shortcut: '2' },
+  { id: 'pomodoro', label: 'Pomodoro', shortLabel: 'Focus', icon: Timer, shortcut: '3' },
+  { id: 'study', label: 'Study Tracker', shortLabel: 'Study', icon: GraduationCap, shortcut: '4' },
+  { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '5' },
+  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '6' },
 ]
 
 export function AppShell({
@@ -70,15 +73,17 @@ export function AppShell({
         <div className="flex h-14 items-center justify-between px-4 border-b border-border/70">
           <button
             type="button"
-            onClick={() => onTabChange('todo')}
+            onClick={() => onTabChange('dashboard')}
             className="flex items-center gap-2.5 text-left cursor-pointer group"
           >
             <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-              <Sparkles className="size-4" />
+              <Terminal className="size-4" />
             </div>
             <div className="leading-tight">
               <div className="text-sm font-semibold tracking-tight">Personal Hub</div>
-              <div className="text-[11px] text-muted-foreground">Minimal Productivity</div>
+              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Command Center
+              </div>
             </div>
           </button>
         </div>
@@ -222,12 +227,16 @@ export function AppShell({
 
       {/* Mobile Top Header */}
       <header className="sticky top-0 z-30 flex h-13 items-center justify-between border-b border-border bg-background/90 px-3 backdrop-blur-md md:hidden">
-        <div className="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          onClick={() => onTabChange('dashboard')}
+          className="flex items-center gap-2 min-w-0 cursor-pointer"
+        >
           <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Sparkles className="size-3.5" />
+            <Terminal className="size-3.5" />
           </div>
-          <span className="truncate text-sm font-semibold tracking-tight">Personal Hub</span>
-        </div>
+          <span className="truncate text-sm font-semibold tracking-tight">Command Center</span>
+        </button>
         <div className="flex items-center gap-1.5">
           <Button
             variant="outline"
@@ -254,7 +263,7 @@ export function AppShell({
       <main className="flex-1 md:pl-60 min-w-0">
         <div
           className={cn(
-            'mx-auto w-full max-w-5xl px-4 py-5 md:px-8 md:py-7',
+            'mx-auto w-full max-w-6xl px-4 py-5 md:px-7 md:py-6',
             miniTimer?.visible && activeTab !== 'pomodoro' ? 'pb-36 md:pb-8' : 'pb-24 md:pb-8',
           )}
         >
@@ -311,7 +320,7 @@ export function AppShell({
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Điều hướng di động"
-        className="fixed bottom-0 left-0 right-0 z-30 grid h-15 grid-cols-4 border-t border-border bg-background/95 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid h-15 grid-cols-6 border-t border-border bg-background/95 backdrop-blur-md md:hidden"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
@@ -322,14 +331,14 @@ export function AppShell({
               type="button"
               onClick={() => onTabChange(item.id)}
               className={cn(
-                'relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer',
+                'relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer px-0.5',
                 active ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
-              <Icon className={cn('size-4.5', active && 'stroke-[2.25]')} />
-              <span>{item.shortLabel}</span>
+              <Icon className={cn('size-4', active && 'stroke-[2.25]')} />
+              <span className="truncate max-w-full">{item.shortLabel}</span>
               {item.id === 'todo' && todayCount > 0 && (
-                <span className="absolute right-[24%] top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">
+                <span className="absolute right-[12%] top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold text-primary-foreground tabular-nums">
                   {todayCount > 99 ? '99+' : todayCount}
                 </span>
               )}
