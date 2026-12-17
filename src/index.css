@@ -573,3 +573,29 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* ============================================================================
+   Focus Audio Mini Equalizer Wave Animation (6-Theme Dual Accent)
+   ============================================================================ */
+@keyframes focus-audio-wave {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.focus-wave-bar {
+  transform-origin: bottom center;
+  background: linear-gradient(180deg, var(--accent-secondary), var(--accent-primary));
+  animation: focus-audio-wave 1.05s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-wave-bar {
+    animation: none;
+    transform: scaleY(0.75);
+  }
+}

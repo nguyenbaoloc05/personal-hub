@@ -20,6 +20,7 @@ import {
   type Task,
   type TimeBlock,
 } from './types'
+import { sanitizeFocusPlaylists } from '@/lib/youtubeUtils'
 
 export const BACKUP_SCHEMA_VERSION = 3
 
@@ -366,6 +367,9 @@ export function parseAndValidateBackup(jsonText: string): ParsedBackup {
               url: String(l.url),
             }))
         : DEFAULT_SETTINGS.breakLinks,
+      focusPlaylists: Array.isArray(data.settings.focusPlaylists)
+        ? sanitizeFocusPlaylists(data.settings.focusPlaylists, DEFAULT_SETTINGS.focusPlaylists)
+        : DEFAULT_SETTINGS.focusPlaylists,
       onboardingCompleted:
         typeof data.settings.onboardingCompleted === 'boolean'
           ? data.settings.onboardingCompleted

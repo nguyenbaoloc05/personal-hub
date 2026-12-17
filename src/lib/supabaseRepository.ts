@@ -33,6 +33,7 @@ import {
   type TimeBlock,
 } from '@/db/types'
 import { DEFAULT_BREAK_LINKS, DEFAULT_WORK_LINKS } from '@/features/command-center/launchConfig'
+import { DEFAULT_FOCUS_PLAYLISTS, sanitizeFocusPlaylists } from './youtubeUtils'
 import type { ParsedBackup } from '@/db/backup'
 import { addDaysToKey, getTodayKey } from './date'
 import { createId } from './utils'
@@ -349,6 +350,7 @@ function mapSettingsRow(row: Record<string, unknown> | null): {
         onboardingCompleted: false,
         workLinks: DEFAULT_WORK_LINKS.map((l) => ({ ...l })),
         breakLinks: DEFAULT_BREAK_LINKS.map((l) => ({ ...l })),
+        focusPlaylists: DEFAULT_FOCUS_PLAYLISTS.map((p) => ({ ...p })),
       },
       activePomodoro: { ...DEFAULT_ACTIVE_POMODORO },
       aiPromptDraft: { ...DEFAULT_AI_PROMPT_DRAFT },
@@ -376,6 +378,7 @@ function mapSettingsRow(row: Record<string, unknown> | null): {
     ),
     workLinks: sanitizeLaunchLinks(row.work_links, DEFAULT_WORK_LINKS),
     breakLinks: sanitizeLaunchLinks(row.break_links, DEFAULT_BREAK_LINKS),
+    focusPlaylists: sanitizeFocusPlaylists(row.focus_playlists, DEFAULT_FOCUS_PLAYLISTS),
     onboardingCompleted:
       typeof row.onboarding_completed === 'boolean' ? row.onboarding_completed : true,
   }
@@ -518,6 +521,7 @@ export async function fetchAllUserData(userId: string): Promise<HydratedUserData
         daily_focus_goal_minutes: mappedSettings.settings.dailyFocusGoalMinutes,
         work_links: mappedSettings.settings.workLinks,
         break_links: mappedSettings.settings.breakLinks,
+        focus_playlists: mappedSettings.settings.focusPlaylists,
         active_pomodoro: mappedSettings.activePomodoro,
         ai_prompt_draft: mappedSettings.aiPromptDraft,
         ai_tools_initialized: true,
@@ -683,6 +687,7 @@ export async function upsertUserSettingsRemote(
     payload.daily_focus_goal_minutes = patch.settings.dailyFocusGoalMinutes
     payload.work_links = patch.settings.workLinks
     payload.break_links = patch.settings.breakLinks
+    payload.focus_playlists = patch.settings.focusPlaylists
     payload.onboarding_completed = patch.settings.onboardingCompleted
   }
   if (patch.activePomodoro) {

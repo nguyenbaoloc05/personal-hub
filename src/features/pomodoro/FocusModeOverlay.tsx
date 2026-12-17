@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { usePomodoro } from './PomodoroContext'
 import { PomodoroRing } from './PomodoroRing'
-import { AmbientSoundControl } from './AmbientSoundControl'
+import { FocusAudioPlayer } from '@/features/audio/FocusAudioPlayer'
 import { useData } from '@/store/DataContext'
 import { cn } from '@/lib/utils'
 
@@ -38,6 +38,16 @@ export function FocusModeOverlay() {
         e.preventDefault()
         void setFocusMode(false)
       } else if (e.code === 'Space') {
+        const target = e.target as HTMLElement | null
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+        ) {
+          return
+        }
         e.preventDefault()
         void toggleStartPause()
       }
@@ -162,8 +172,12 @@ export function FocusModeOverlay() {
           )}
         </div>
 
-        <div className="mt-7 w-full max-w-md rounded-xl border border-border/70 bg-card/70 px-4 py-3 backdrop-blur-md">
-          <AmbientSoundControl compact showNotificationToggle={false} />
+        <div className="mt-7 w-full max-w-lg max-h-[42vh] overflow-y-auto">
+          <FocusAudioPlayer
+            compact
+            showNotificationToggle={false}
+            className="bg-card/80 backdrop-blur-md"
+          />
         </div>
       </div>
 

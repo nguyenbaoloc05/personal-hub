@@ -10,6 +10,7 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { useToast } from '@/components/ui/toast'
 import { formatClock, getTodayKey } from '@/lib/date'
 import { formatHubDocumentTitle } from '@/lib/hubName'
+import { emitPomodoroStartGesture } from '@/lib/focusAudioBridge'
 import { playChime, sendDesktopNotification, unlockAudio } from '@/lib/sound'
 import { createId } from '@/lib/utils'
 
@@ -218,6 +219,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
 
   const start = React.useCallback(async () => {
     unlockAudio()
+    emitPomodoroStartGesture(state.phase)
     const baseRemaining =
       state.remainingMs > 0
         ? state.remainingMs
@@ -239,6 +241,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
   const startForTask = React.useCallback(
     async (taskId: string) => {
       unlockAudio()
+      emitPomodoroStartGesture('focus')
       const focusMs = settings.focusMinutes * 60_000
       const startTime = Date.now()
 
@@ -275,6 +278,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
   const startCustomFocus = React.useCallback(
     async (minutes: number) => {
       unlockAudio()
+      emitPomodoroStartGesture('focus')
       const clamped = Math.min(180, Math.max(1, Math.round(minutes)))
       const durationMs = clamped * 60_000
       const startTime = Date.now()

@@ -161,6 +161,7 @@ create table if not exists public.user_settings (
   daily_focus_goal_minutes integer not null default 60 check (daily_focus_goal_minutes >= 10 and daily_focus_goal_minutes <= 480),
   work_links jsonb,
   break_links jsonb,
+  focus_playlists jsonb,
   active_pomodoro jsonb,
   ai_prompt_draft jsonb not null default '{"context":"","request":"","updatedAt":0}'::jsonb,
   ai_tools_initialized boolean not null default false,
@@ -438,6 +439,13 @@ alter table public.profiles
 
 alter table public.profiles
   add column if not exists hub_name text;
+
+-- ============================================================================
+-- Migration: Focus Audio YouTube Playlists per user
+-- ============================================================================
+
+alter table public.user_settings
+  add column if not exists focus_playlists jsonb;
 
 -- ============================================================================
 -- Migration: Upgrade Theme System to 6 Multi-Accent Themes

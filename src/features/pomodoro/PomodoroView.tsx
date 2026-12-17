@@ -25,7 +25,7 @@ import {
 import type { Course, PomodoroSession, Task } from '@/db/types'
 import { usePomodoro } from './PomodoroContext'
 import { PomodoroRing } from './PomodoroRing'
-import { AmbientSoundControl } from './AmbientSoundControl'
+import { FocusAudioPlayer } from '@/features/audio/FocusAudioPlayer'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useData } from '@/store/DataContext'
 import { formatMinutesHuman, getTodayKey } from '@/lib/date'
@@ -125,7 +125,7 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Pomodoro Timer</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Liên kết trực tiếp với Task, âm nền Focus Soundscape offline và đồng bộ thời gian thực.
+            Liên kết trực tiếp với Task, Focus Audio (Ambient Mixer &amp; YouTube Stream) tự đồng bộ Focus/Break.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -270,8 +270,8 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
               )}
             </div>
 
-            <div className="mt-6 w-full max-w-md border-t border-border/70 pt-4">
-              <AmbientSoundControl compact />
+            <div className="mt-6 w-full max-w-xl border-t border-border/70 pt-4">
+              <FocusAudioPlayer showNotificationToggle />
             </div>
 
             <p className="mt-4 text-[11px] text-muted-foreground">

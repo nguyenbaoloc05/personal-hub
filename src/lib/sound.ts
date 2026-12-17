@@ -1,6 +1,6 @@
 let sharedAudioCtx: AudioContext | null = null
 
-function getAudioContext(): AudioContext | null {
+export function getSharedAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
   const Ctx =
     window.AudioContext ||
@@ -10,6 +10,10 @@ function getAudioContext(): AudioContext | null {
     sharedAudioCtx = new Ctx()
   }
   return sharedAudioCtx
+}
+
+function getAudioContext(): AudioContext | null {
+  return getSharedAudioContext()
 }
 
 /** Call inside a user gesture (e.g. Start button) so browser allows playback later */

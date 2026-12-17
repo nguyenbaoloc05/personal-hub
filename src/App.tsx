@@ -23,6 +23,8 @@ import { isTaskInFilter } from '@/features/todo/taskUtils'
 import { QuickCaptureDialog } from '@/features/todo/QuickCaptureDialog'
 import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
 import { FocusModeOverlay } from '@/features/pomodoro/FocusModeOverlay'
+import { FocusAudioProvider } from '@/features/audio/FocusAudioContext'
+import { FloatingAudioDock } from '@/features/audio/FloatingAudioDock'
 import { CommandCenterView } from '@/features/command-center/CommandCenterView'
 import { CleanDashboardView } from '@/features/command-center/CleanDashboardView'
 import {
@@ -285,9 +287,13 @@ function AuthenticatedWorkspace() {
         }
       : undefined
 
+  const isViewingEmbeddedAudioPlayer =
+    activeTab === 'pomodoro' || (layoutMode === 'clean' && activeTab === 'dashboard')
+
   return (
-    <AppShell
-      activeTab={activeTab}
+    <FocusAudioProvider>
+      <AppShell
+        activeTab={activeTab}
       layoutMode={layoutMode}
       onTabChange={setActiveTab}
       onLayoutModeChange={handleLayoutModeChange}
@@ -486,7 +492,16 @@ function AuthenticatedWorkspace() {
       />
 
       <FocusModeOverlay />
+
+      <FloatingAudioDock
+        visible={!pomodoro.state.focusMode && !isViewingEmbeddedAudioPlayer}
+        hasMobileMiniTimer={Boolean(miniTimer?.visible && !isViewingEmbeddedAudioPlayer)}
+        onOpenAudioPanel={() =>
+          setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro')
+        }
+      />
     </AppShell>
+    </FocusAudioProvider>
   )
 }
 

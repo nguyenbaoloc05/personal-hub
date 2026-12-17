@@ -66,6 +66,21 @@ const {
   sanitizeHubNameInput,
 } = await import('@/lib/hubName')
 const {
+  DEFAULT_FOCUS_PLAYLISTS,
+  parseYouTubeSource,
+  sanitizeFocusPlaylists,
+} = await import('@/lib/youtubeUtils')
+const {
+  AMBIENT_PRESETS,
+  cloneAmbientMix,
+  DEFAULT_AMBIENT_MIX,
+  detectActiveAmbientPreset,
+  hasAnyAmbientChannelEnabled,
+} = await import('@/lib/focusAudioEngine')
+const { emitPomodoroStartGesture, subscribePomodoroStartGesture } = await import(
+  '@/lib/focusAudioBridge'
+)
+const {
   base64UrlToBytes,
   bytesToBase64Url,
   createVapidAuthHeader,
@@ -809,4 +824,114 @@ test('hubName helpers resolve custom/default Hub Name and live Pomodoro document
     formatHubDocumentTitle("Lộc's HUB", { status: 'paused', phase: 'focus', clock: '18:10' }),
     "Paused 18:10 • Focus — Lộc's HUB",
   )
+})
+
+test('parseYouTubeSource and sanitizeFocusPlaylists handle videos, playlists, and invalid URLs', () => {
+  const watch = parseYouTubeSource('https://www.youtube.com/watch?v=jfKfPfyJRdk')
+  assert.equal(watch.valid, true)
+  if (watch.valid) {
+    assert.equal(watch.videoId, 'jfKfPfyJRdk')
+    assert.equal(watch.playlistId, null)
+    assert.equal(watch.kind, 'video')
+  }
+
+  const shortLink = parseYouTubeSource('youtu.be/4xDzrJKXOOY?si=abc123')
+  assert.equal(shortLink.valid, true)
+  if (shortLink.valid) {
+    assert.equal(shortLink.videoId, '4xDzrJKXOOY')
+    assert.equal(shortLink.kind, 'video')
+  }
+
+  const live = parseYouTubeSource('https://www.youtube.com/live/jfKfPfyJRdk?feature=share')
+  assert.equal(live.valid, true)
+  if (live.valid) {
+    assert.equal(live.videoId, 'jfKfPfyJRdk')
+  }
+
+  const playlist = parseYouTubeSource('https://www.youtube.com/playlist?list=PLofht4PTcKYnaH8w5olJCI-wUVxuoMHqM')
+  assert.equal(playlist.valid, true)
+  if (playlist.valid) {
+    assert.equal(playlist.videoId, null)
+    assert.equal(playlist.playlistId, 'PLofht4PTcKYnaH8w5olJCI-wUVxuoMHqM')
+    assert.equal(playlist.kind, 'playlist')
+  }
+
+  const combo = parseYouTubeSource(
+    'https://music.youtube.com/watch?v=lTRiuFIWV54&list=PLofht4PTcKYnaH8w5olJCI-wUVxuoMHqM',
+  )
+  assert.equal(combo.valid, true)
+  if (combo.valid) {
+    assert.equal(combo.videoId, 'lTRiuFIWV54')
+    assert.equal(combo.playlistId, 'PLofht4PTcKYnaH8w5olJCI-wUVxuoMHqM')
+    assert.equal(combo.kind, 'playlist')
+  }
+
+  const badHost = parseYouTubeSource('https://vimeo.com/123456789')
+  assert.equal(badHost.valid, false)
+
+  const missingId = parseYouTubeSource('https://www.youtube.com/')
+  assert.equal(missingId.valid, false)
+
+  const fallback = sanitizeFocusPlaylists(null)
+  assert.equal(fallback.length, DEFAULT_FOCUS_PLAYLISTS.length)
+  assert.deepEqual(sanitizeFocusPlaylists([]), [])
+
+  const custom = sanitizeFocusPlaylists([
+    { id: 'c1', title: 'My Piano', url: 'https://youtu.be/lTRiuFIWV54' },
+    { id: 'bad', title: 'Invalid', url: 'https://example.com/nope' },
+  ])
+  assert.equal(custom.length, 1)
+  assert.equal(custom[0].videoId, 'lTRiuFIWV54')
+  assert.equal(custom[0].title, 'My Piano')
+})
+
+test('Ambient Mixer presets and detection identify Deep Coding, Night Rain, Reading, and custom mixes', () => {
+  assert.equal(AMBIENT_PRESETS.length, 3)
+  assert.equal(hasAnyAmbientChannelEnabled(DEFAULT_AMBIENT_MIX), true)
+  assert.equal(detectActiveAmbientPreset(DEFAULT_AMBIENT_MIX), 'deep-coding')
+
+  for (const preset of AMBIENT_PRESETS) {
+    assert.equal(detectActiveAmbientPreset(cloneAmbientMix(preset.mix)), preset.id)
+  }
+
+  const custom = cloneAmbientMix(DEFAULT_AMBIENT_MIX)
+  custom.channels.rain.enabled = true
+  custom.channels.rain.volume = 0.8
+  assert.equal(detectActiveAmbientPreset(custom), null)
+
+  custom.channels.brown.enabled = false
+  custom.channels.rain.enabled = false
+  custom.channels.wind.enabled = false
+  custom.channels.binaural.enabled = false
+  assert.equal(hasAnyAmbientChannelEnabled(custom), false)
+
+  // Verify synchronous Pomodoro user-gesture audio bridge
+  const phases = []
+  const unsub = subscribePomodoroStartGesture((p) => phases.push(p))
+  emitPomodoroStartGesture('focus')
+  emitPomodoroStartGesture('break')
+  unsub()
+  emitPomodoroStartGesture('focus')
+  assert.deepEqual(phases, ['focus', 'break'])
+
+  // Verify JSON backup preserves custom focusPlaylists
+  const backupJson = JSON.stringify({
+    schemaVersion: 3,
+    app: 'personal-productivity-hub',
+    exportedAt: new Date().toISOString(),
+    data: {
+      tasks: [],
+      courses: [],
+      pomodoroSessions: [],
+      settings: {
+        theme: 'midnight-glow',
+        focusPlaylists: [
+          { id: 'p-1', title: 'Custom Lo-fi', url: 'https://youtu.be/jfKfPfyJRdk' },
+        ],
+      },
+    },
+  })
+  const restored = parseAndValidateBackup(backupJson)
+  assert.equal(restored.settings?.focusPlaylists.length, 1)
+  assert.equal(restored.settings?.focusPlaylists[0].videoId, 'jfKfPfyJRdk')
 })

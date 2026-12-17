@@ -39,7 +39,7 @@ import type { CalendarEvent, Course, PomodoroSession, Task, TimeBlock } from '@/
 import { useData } from '@/store/DataContext'
 import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
 import { PomodoroRing } from '@/features/pomodoro/PomodoroRing'
-import { AmbientSoundControl } from '@/features/pomodoro/AmbientSoundControl'
+import { FocusAudioPlayer } from '@/features/audio/FocusAudioPlayer'
 import { DailyBriefingBar } from './DailyBriefingBar'
 import { NowNextHud } from './NowNextHud'
 import { TaskItem } from '@/features/todo/TaskItem'
@@ -441,7 +441,7 @@ export function CleanDashboardView({
             </div>
 
             <div className="border-t border-border/70 pt-3.5">
-              <AmbientSoundControl compact />
+              <FocusAudioPlayer compact />
             </div>
           </CardContent>
         </Card>

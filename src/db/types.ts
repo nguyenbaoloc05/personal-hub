@@ -125,6 +125,15 @@ export interface LaunchLink {
   url: string
 }
 
+export interface FocusPlaylistItem {
+  id: string
+  title: string
+  url: string
+  videoId: string | null
+  playlistId: string | null
+  category?: string
+}
+
 export interface AppSettings {
   theme: ThemeMode
   layoutMode: LayoutMode
@@ -135,6 +144,7 @@ export interface AppSettings {
   dailyFocusGoalMinutes: number
   workLinks: LaunchLink[]
   breakLinks: LaunchLink[]
+  focusPlaylists: FocusPlaylistItem[]
   onboardingCompleted: boolean
 }
 
@@ -326,6 +336,40 @@ export const DEFAULT_SETTINGS: AppSettings = {
       name: 'Facebook',
       subtitle: 'Mạng xã hội & tin nhắn',
       url: 'https://facebook.com',
+    },
+  ],
+  focusPlaylists: [
+    {
+      id: 'yt-lofi-study',
+      title: 'Lofi Girl — Beats to Study / Relax',
+      url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
+      videoId: 'jfKfPfyJRdk',
+      playlistId: null,
+      category: 'Lo-fi',
+    },
+    {
+      id: 'yt-lofi-synthwave',
+      title: 'Lofi Girl — Synthwave Radio (Coding)',
+      url: 'https://www.youtube.com/watch?v=4xDzrJKXOOY',
+      videoId: '4xDzrJKXOOY',
+      playlistId: null,
+      category: 'Synthwave',
+    },
+    {
+      id: 'yt-lofi-session',
+      title: '1 A.M Study Session — Lo-fi Chill',
+      url: 'https://www.youtube.com/watch?v=lTRiuFIWV54',
+      videoId: 'lTRiuFIWV54',
+      playlistId: null,
+      category: 'Piano / Chill',
+    },
+    {
+      id: 'yt-best-lofi',
+      title: 'Best of Lofi Hip Hop — Deep Focus Mix',
+      url: 'https://www.youtube.com/watch?v=n61ULEU7CO0',
+      videoId: 'n61ULEU7CO0',
+      playlistId: null,
+      category: 'Ambient',
     },
   ],
 }
