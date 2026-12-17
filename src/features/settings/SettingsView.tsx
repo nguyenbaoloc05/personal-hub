@@ -57,6 +57,7 @@ import { cn } from '@/lib/utils'
 import { parseAndValidateBackup, type ParsedBackup } from '@/db/backup'
 import { getDefaultHubName, MAX_HUB_NAME_LENGTH } from '@/lib/hubName'
 import {
+  GEMINI_API_KEY_URL,
   getStoredUserGeminiKey,
   maskApiKeyPreview,
   setStoredUserGeminiKey,
@@ -179,8 +180,8 @@ export function SettingsView({
     toast({
       title: saved ? 'Đã lưu Gemini API Key cá nhân' : 'Đã xóa Gemini API Key cá nhân',
       description: saved
-        ? 'Hub Agent sẽ ưu tiên dùng key cá nhân lưu trên máy này.'
-        : 'Hub Agent sẽ quay về dùng GEMINI_API_KEY mặc định của hệ thống.',
+        ? 'Hub Agent đã sẵn sàng dùng key cá nhân lưu trên máy này.'
+        : 'Bạn cần nhập lại API Key miễn phí để dùng Hub Agent.',
       variant: 'success',
     })
   }
@@ -191,7 +192,7 @@ export function SettingsView({
     setGeminiKeyInput('')
     toast({
       title: 'Đã gỡ Gemini API Key cá nhân',
-      description: 'Hub Agent sẽ sử dụng key mặc định của hệ thống.',
+      description: 'Key đã được xóa khỏi trình duyệt máy này.',
     })
   }
 
@@ -489,27 +490,35 @@ export function SettingsView({
 
           <Separator />
 
-          {/* Optional Personal Gemini API Key (localStorage only) */}
+          {/* BYOK Personal Gemini API Key (localStorage only) */}
           <form onSubmit={handleSavePersonalGeminiKey} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-medium text-foreground flex items-center gap-1.5">
                 <Bot className="size-3.5 text-primary" />
-                <span>Gemini API Key cá nhân (tùy chọn)</span>
+                <span>Gemini API Key cá nhân (BYOK — miễn phí)</span>
               </div>
               <Badge
                 variant={savedGeminiKey ? 'default' : 'secondary'}
                 className="font-mono text-[10px]"
               >
                 {savedGeminiKey
-                  ? `Key cá nhân • ${maskApiKeyPreview(savedGeminiKey)}`
-                  : 'Dùng Key mặc định'}
+                  ? `Đã kích hoạt • ${maskApiKeyPreview(savedGeminiKey)}`
+                  : 'Chưa gắn API Key'}
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground">
-              Tùy chọn cho bạn hoặc bạn bè tự gắn Gemini API Key miễn phí riêng cho{' '}
-              <span className="font-medium text-foreground">Hub Agent</span> (phím tắt{' '}
+              Mỗi người dùng tự gắn Gemini API Key miễn phí từ{' '}
+              <a
+                href={GEMINI_API_KEY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-primary underline underline-offset-2"
+              >
+                Google AI Studio
+              </a>{' '}
+              để kích hoạt <span className="font-medium text-foreground">Hub Agent</span> (
               <kbd className="rounded border border-border px-1 font-mono text-[10px]">Alt+A</kbd>).
-              Key chỉ lưu cục bộ trên trình duyệt máy này (<code className="font-mono">localStorage</code>), không lưu lên DB hay Git.
+              Key chỉ lưu cục bộ trên trình duyệt máy bạn (<code className="font-mono">localStorage</code>), không cần thẻ ngân hàng và dùng hạn mức riêng.
             </p>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <div className="relative flex-1">
@@ -519,7 +528,7 @@ export function SettingsView({
                   type={showGeminiKey ? 'text' : 'password'}
                   value={geminiKeyInput}
                   onChange={(e) => setGeminiKeyInput(e.target.value)}
-                  placeholder="AIzaSy... (để trống để dùng key hệ thống)"
+                  placeholder="Dán mã AIza... từ Google AI Studio"
                   autoComplete="off"
                   className="h-8 pr-9 font-mono text-xs"
                 />

@@ -1,4 +1,6 @@
-export type AgentDomain = 'calendar' | 'todo' | 'study' | 'scratchpad' | 'pomodoro'
+export type AgentDomain = 'calendar' | 'todo' | 'study' | 'scratchpad' | 'pomodoro' | 'web'
+
+export const GEMINI_API_KEY_URL = 'https://aistudio.google.com/apikey'
 
 export interface AgentMentionItem {
   id: AgentDomain
@@ -179,4 +181,15 @@ export function maskApiKeyPreview(key: string): string {
   if (!trimmed) return ''
   if (trimmed.length <= 10) return '•'.repeat(trimmed.length)
   return `${trimmed.slice(0, 6)}••••••${trimmed.slice(-4)}`
+}
+
+export function validateGeminiApiKeyInput(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return 'Vui lòng dán Gemini API Key của bạn.'
+  }
+  if (/\s/.test(trimmed) || trimmed.length < 20) {
+    return 'Mã API Key chưa đúng định dạng (thường bắt đầu bằng AIza... và dài khoảng 39 ký tự).'
+  }
+  return null
 }

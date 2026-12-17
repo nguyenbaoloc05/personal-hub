@@ -87,7 +87,9 @@ const {
   insertMentionAtCursor,
   maskApiKeyPreview,
   tokenizeMentions,
+  validateGeminiApiKeyInput,
 } = await import('@/features/agent/agentUtils')
+const { parseMarkdownBlocks } = await import('@/features/agent/markdownParser')
 const {
   base64UrlToBytes,
   bytesToBase64Url,
@@ -980,4 +982,48 @@ test('agentUtils handles @mention detection, insertion, tokenization, and API ke
 
   assert.equal(maskApiKeyPreview('AIzaSyABCDEFGHIJKLMN1234'), 'AIzaSy••••••1234')
   assert.equal(maskApiKeyPreview(''), '')
+  assert.ok(validateGeminiApiKeyInput(''))
+  assert.ok(validateGeminiApiKeyInput('short'))
+  assert.equal(validateGeminiApiKeyInput('AIzaSyD1234567890abcdefghijk123456'), null)
+})
+
+test('parseMarkdownBlocks parses code blocks, GFM tables, lists, headings, and blockquotes', () => {
+  const md = [
+    '## Kế hoạch ôn tập',
+    '',
+    '```ts',
+    'const x = 42',
+    'console.log(x)',
+    '```',
+    '',
+    '| Môn học | Thời lượng |',
+    '| --- | --- |',
+    '| Vi xử lý | 90p |',
+    '| Hệ điều hành | 60p |',
+    '',
+    '- Bước một',
+    '- Bước hai',
+    '',
+    '1. Khởi động Pomodoro',
+    '2. Tổng kết',
+    '',
+    '> Nhớ nghỉ 5 phút sau mỗi phiên.',
+  ].join('\n')
+
+  const blocks = parseMarkdownBlocks(md)
+  assert.equal(blocks[0].type, 'heading')
+  assert.equal(blocks[1].type, 'code')
+  if (blocks[1].type === 'code') {
+    assert.equal(blocks[1].language, 'ts')
+    assert.equal(blocks[1].code, 'const x = 42\nconsole.log(x)')
+  }
+  assert.equal(blocks[2].type, 'table')
+  if (blocks[2].type === 'table') {
+    assert.deepEqual(blocks[2].headers, ['Môn học', 'Thời lượng'])
+    assert.equal(blocks[2].rows.length, 2)
+    assert.deepEqual(blocks[2].rows[0], ['Vi xử lý', '90p'])
+  }
+  assert.equal(blocks[3].type, 'ul')
+  assert.equal(blocks[4].type, 'ol')
+  assert.equal(blocks[5].type, 'blockquote')
 })

@@ -1,6 +1,11 @@
 import { supabase } from '@/lib/supabase'
 import { getStoredUserGeminiKey, type AgentDomain } from '@/features/agent/agentUtils'
 
+export interface WebGroundingSource {
+  title: string
+  url: string
+}
+
 export interface AgentToolAction {
   id: string
   tool: string
@@ -10,6 +15,16 @@ export interface AgentToolAction {
   summary: string
   detail?: string
   targetId?: string
+  sources?: WebGroundingSource[]
+}
+
+export class AgentApiError extends Error {
+  public readonly code?: string
+  constructor(message: string, code?: string) {
+    super(message)
+    this.name = 'AgentApiError'
+    this.code = code
+  }
 }
 
 export interface AgentClientAction {
@@ -95,28 +110,39 @@ async function getAccessToken(): Promise<string> {
   return data.session.access_token
 }
 
-export async function sendAgentMessage(message: string): Promise<AgentChatResponse> {
+export async function sendAgentMessage(
+  message: string,
+  options?: { webSearch?: boolean },
+): Promise<AgentChatResponse> {
+  const personalKey = getStoredUserGeminiKey()
+  if (!personalKey) {
+    throw new AgentApiError(
+      'Vui lòng nhập Gemini API Key cá nhân miễn phí để kích hoạt Hub Agent.',
+      'MISSING_USER_API_KEY',
+    )
+  }
+
   const token = await getAccessToken()
   const { url, apiKey } = getEdgeFunctionEndpoint()
   if (!url || !apiKey) {
-    throw new Error('Thiếu cấu hình Supabase URL / Publishable Key.')
+    throw new AgentApiError('Thiếu cấu hình Supabase URL / Publishable Key.')
   }
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     apikey: apiKey,
     Authorization: `Bearer ${token}`,
-  }
-
-  const personalKey = getStoredUserGeminiKey()
-  if (personalKey) {
-    headers['x-user-gemini-key'] = personalKey
+    'x-user-gemini-key': personalKey,
   }
 
   const res = await fetch(url, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ mode: 'chat', message }),
+    body: JSON.stringify({
+      mode: 'chat',
+      message,
+      webSearch: Boolean(options?.webSearch),
+    }),
   })
 
   const payload = (await res.json().catch(() => ({}))) as Record<string, unknown>
@@ -125,7 +151,8 @@ export async function sendAgentMessage(message: string): Promise<AgentChatRespon
       typeof payload.error === 'string'
         ? payload.error
         : `Không thể kết nối Hub Agent (HTTP ${res.status}).`
-    throw new Error(errText)
+    const code = typeof payload.code === 'string' ? payload.code : undefined
+    throw new AgentApiError(errText, code)
   }
 
   return {

@@ -14,7 +14,12 @@ const MAX_TOOL_STEPS = 5
 const VN_TIMEZONE = 'Asia/Ho_Chi_Minh'
 const VN_OFFSET = '+07:00'
 
-type AgentDomain = 'calendar' | 'todo' | 'study' | 'scratchpad' | 'pomodoro'
+type AgentDomain = 'calendar' | 'todo' | 'study' | 'scratchpad' | 'pomodoro' | 'web'
+
+interface WebGroundingSource {
+  title: string
+  url: string
+}
 
 interface AgentToolAction {
   id: string
@@ -25,6 +30,7 @@ interface AgentToolAction {
   summary: string
   detail?: string
   targetId?: string
+  sources?: WebGroundingSource[]
 }
 
 interface ClientAction {
@@ -1037,25 +1043,44 @@ async function executeToolCall(
   }
 }
 
+class GeminiApiError extends Error {
+  public readonly code: string
+  public readonly status: number
+  constructor(message: string, code: string, status: number) {
+    super(message)
+    this.code = code
+    this.status = status
+  }
+}
+
+interface GeminiCallResult {
+  content: GeminiContent
+  groundingSources: WebGroundingSource[]
+  webSearchQueries: string[]
+}
+
 async function callGemini(
   apiKey: string,
   systemText: string,
   contents: GeminiContent[],
-  allowTools: boolean,
-): Promise<GeminiContent> {
+  mode: 'tools' | 'google_search' | 'none',
+): Promise<GeminiCallResult> {
   const payload: Record<string, unknown> = {
     systemInstruction: {
       parts: [{ text: systemText }],
     },
     contents,
     generationConfig: {
-      temperature: 0.25,
+      temperature: mode === 'google_search' ? 0.35 : 0.25,
     },
   }
 
-  if (allowTools) {
+  // Gemini REST API separates google_search grounding from custom functionDeclarations
+  if (mode === 'tools') {
     payload.tools = [{ functionDeclarations: TOOL_DECLARATIONS }]
     payload.toolConfig = { functionCallingConfig: { mode: 'AUTO' } }
+  } else if (mode === 'google_search') {
+    payload.tools = [{ google_search: {} }]
   }
 
   const res = await fetch(GEMINI_ENDPOINT, {
@@ -1069,25 +1094,79 @@ async function callGemini(
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '')
-    if (res.status === 400 || res.status === 401 || res.status === 403) {
-      if (errText.toLowerCase().includes('api key') || res.status === 401 || res.status === 403) {
-        throw new Error('Gemini API Key không hợp lệ hoặc bị từ chối quyền truy cập.')
-      }
+    const lower = errText.toLowerCase()
+    if (
+      res.status === 401 ||
+      res.status === 403 ||
+      (res.status === 400 && (lower.includes('api key') || lower.includes('api_key_invalid')))
+    ) {
+      throw new GeminiApiError(
+        'Gemini API Key cá nhân không hợp lệ hoặc đã bị thu hồi. Hãy bấm icon chìa khóa để kiểm tra hoặc tạo key mới.',
+        'INVALID_USER_API_KEY',
+        401,
+      )
     }
     if (res.status === 429) {
-      throw new Error('Gemini API đang chạm giới hạn tần suất (429). Vui lòng thử lại sau ít phút.')
+      throw new GeminiApiError(
+        'Key Gemini của bạn đang chạm giới hạn tần suất (429). Vui lòng chờ ít phút rồi thử lại.',
+        'RATE_LIMITED',
+        429,
+      )
     }
-    throw new Error(`Lỗi Gemini API (${res.status}): ${errText.slice(0, 200)}`)
+    throw new GeminiApiError(
+      `Lỗi Gemini API (${res.status}): ${errText.slice(0, 200)}`,
+      'GEMINI_UPSTREAM_ERROR',
+      502,
+    )
   }
 
   const json = (await res.json()) as {
-    candidates?: Array<{ content?: GeminiContent }>
+    candidates?: Array<{
+      content?: GeminiContent
+      groundingMetadata?: {
+        webSearchQueries?: unknown
+        groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>
+      }
+    }>
   }
-  const content = json.candidates?.[0]?.content
+
+  const candidate = json.candidates?.[0]
+  const content = candidate?.content
+  const rawChunks = candidate?.groundingMetadata?.groundingChunks ?? []
+  const seenUrls = new Set<string>()
+  const groundingSources: WebGroundingSource[] = []
+  for (const chunk of rawChunks) {
+    const uri = typeof chunk?.web?.uri === 'string' ? chunk.web.uri.trim() : ''
+    if (!uri || !/^https?:\/\//i.test(uri) || seenUrls.has(uri)) continue
+    seenUrls.add(uri)
+    const rawTitle = typeof chunk?.web?.title === 'string' ? chunk.web.title.trim() : ''
+    let fallbackHost = uri
+    try {
+      fallbackHost = new URL(uri).hostname.replace(/^www\./, '')
+    } catch {
+      // Keep raw uri
+    }
+    groundingSources.push({
+      title: (rawTitle || fallbackHost).slice(0, 80),
+      url: uri,
+    })
+    if (groundingSources.length >= 6) break
+  }
+
+  const webSearchQueries = Array.isArray(candidate?.groundingMetadata?.webSearchQueries)
+    ? (candidate.groundingMetadata.webSearchQueries as unknown[])
+        .filter((q): q is string => typeof q === 'string' && q.trim().length > 0)
+        .slice(0, 4)
+    : []
+
   if (!content || !Array.isArray(content.parts)) {
-    return { role: 'model', parts: [{ text: 'Mình chưa nhận được phản hồi hợp lệ từ Gemini.' }] }
+    return {
+      content: { role: 'model', parts: [{ text: 'Mình chưa nhận được phản hồi hợp lệ từ Gemini.' }] },
+      groundingSources,
+      webSearchQueries,
+    }
   }
-  return content
+  return { content, groundingSources, webSearchQueries }
 }
 
 function extractVisibleText(content: GeminiContent): string {
@@ -1231,20 +1310,20 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'Vui lòng nhập nội dung cho AI Agent.' }, 400)
   }
 
-  const userProvidedKey = (req.headers.get('x-user-gemini-key') ?? '').trim()
-  const serverEnvKey = (Deno.env.get('GEMINI_API_KEY') ?? '').trim()
-  const apiKey = userProvidedKey || serverEnvKey
-  const keySource = userProvidedKey ? 'user' : serverEnvKey ? 'server' : 'none'
-
+  // Strict BYOK: require each user's own personal Gemini API key via x-user-gemini-key (no shared server fallback)
+  const apiKey = (req.headers.get('x-user-gemini-key') ?? '').trim()
   if (!apiKey) {
     return jsonResponse(
       {
-        error:
-          'Chưa có Gemini API Key. Hãy thêm GEMINI_API_KEY trong Supabase Edge Function Secrets hoặc nhập Gemini API Key cá nhân tại mục Cài đặt.',
+        error: 'Vui lòng nhập Gemini API Key cá nhân miễn phí để kích hoạt Hub Agent.',
+        code: 'MISSING_USER_API_KEY',
       },
       400,
     )
   }
+  const keySource = 'user' as const
+  const webSearchEnabled = Boolean(body.webSearch)
+  const hasWorkspaceMention = /@(?:calendar|todo|pomodoro|study|scratchpad)\b/i.test(userMessageText)
 
   // Load recent conversation history for context and ensure strict alternating user/model turns
   const { data: historyRows } = await supabase
@@ -1303,35 +1382,130 @@ Deno.serve(async (req: Request) => {
   let finalText = ''
 
   try {
-    for (let step = 0; step < MAX_TOOL_STEPS; step++) {
-      const modelContent = await callGemini(apiKey, systemInstruction, contents, true)
-      const fnCalls = modelContent.parts
-        .map((p) => p.functionCall)
-        .filter((fc): fc is NonNullable<GeminiPart['functionCall']> => Boolean(fc?.name))
+    if (webSearchEnabled) {
+      const searchSystemInstruction = [
+        'Bạn là Hub Agent — trợ lý AI kỹ sư thông minh trong Personal Hub, đang bật chế độ Tìm kiếm web trực tiếp (Google Search Grounding).',
+        buildVietnamCalendarReference(now),
+        'Hãy tra cứu thông tin mới nhất trên Internet bằng Google Search, tổng hợp chính xác, ngắn gọn, trình bày rõ ràng bằng Markdown (dùng danh sách, bảng biểu hoặc code block khi phù hợp) bằng tiếng Việt.',
+      ].join('\n')
 
-      if (fnCalls.length === 0) {
-        finalText = extractVisibleText(modelContent)
-        break
-      }
+      const searchRes = await callGemini(apiKey, searchSystemInstruction, contents, 'google_search')
+      const groundedText = extractVisibleText(searchRes.content)
 
-      // Preserve exact model content (including thoughtSignature if present)
-      contents.push(modelContent)
+      toolCtx.toolActions.push({
+        id: crypto.randomUUID(),
+        tool: 'google_search',
+        domain: 'web',
+        kind: 'read',
+        status: 'executed',
+        summary:
+          searchRes.groundingSources.length > 0
+            ? `Đã tìm kiếm web (${searchRes.groundingSources.length} nguồn tham khảo)`
+            : 'Đã tra cứu web qua Google Search',
+        detail:
+          searchRes.webSearchQueries.length > 0
+            ? `Từ khóa: ${searchRes.webSearchQueries.join(' • ')}`
+            : undefined,
+        sources: searchRes.groundingSources,
+      })
 
-      const responseParts: GeminiPart[] = []
-      for (const fc of fnCalls) {
-        const result = await executeToolCall(fc.name, fc.args ?? {}, toolCtx)
-        responseParts.push({
-          functionResponse: {
-            name: fc.name,
-            response: { result },
+      if (!hasWorkspaceMention) {
+        finalText = groundedText
+      } else {
+        // Phase 2: user enabled Web Search AND tagged a Personal Hub tool (@calendar/@todo/@study/@scratchpad/@pomodoro)
+        const toolContents: GeminiContent[] = [
+          ...recentHistory,
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `${userMessageText}\n\n[Kết quả tra cứu web trực tiếp vừa thu được để bạn tham khảo và thực thi công cụ Personal Hub nếu cần]:\n${groundedText}`,
+              },
+            ],
           },
-        })
-      }
-      contents.push({ role: 'user', parts: responseParts })
+        ]
 
-      if (step === MAX_TOOL_STEPS - 1) {
-        const synthesis = await callGemini(apiKey, systemInstruction, contents, false)
-        finalText = extractVisibleText(synthesis)
+        for (let step = 0; step < MAX_TOOL_STEPS; step++) {
+          const { content: modelContent } = await callGemini(
+            apiKey,
+            systemInstruction,
+            toolContents,
+            'tools',
+          )
+          const fnCalls = modelContent.parts
+            .map((p) => p.functionCall)
+            .filter((fc): fc is NonNullable<GeminiPart['functionCall']> => Boolean(fc?.name))
+
+          if (fnCalls.length === 0) {
+            finalText = extractVisibleText(modelContent)
+            break
+          }
+
+          toolContents.push(modelContent)
+          const responseParts: GeminiPart[] = []
+          for (const fc of fnCalls) {
+            const result = await executeToolCall(fc.name, fc.args ?? {}, toolCtx)
+            responseParts.push({
+              functionResponse: {
+                name: fc.name,
+                response: { result },
+              },
+            })
+          }
+          toolContents.push({ role: 'user', parts: responseParts })
+
+          if (step === MAX_TOOL_STEPS - 1) {
+            const { content: synthesis } = await callGemini(
+              apiKey,
+              systemInstruction,
+              toolContents,
+              'none',
+            )
+            finalText = extractVisibleText(synthesis)
+          }
+        }
+      }
+    } else {
+      for (let step = 0; step < MAX_TOOL_STEPS; step++) {
+        const { content: modelContent } = await callGemini(
+          apiKey,
+          systemInstruction,
+          contents,
+          'tools',
+        )
+        const fnCalls = modelContent.parts
+          .map((p) => p.functionCall)
+          .filter((fc): fc is NonNullable<GeminiPart['functionCall']> => Boolean(fc?.name))
+
+        if (fnCalls.length === 0) {
+          finalText = extractVisibleText(modelContent)
+          break
+        }
+
+        // Preserve exact model content (including thoughtSignature if present)
+        contents.push(modelContent)
+
+        const responseParts: GeminiPart[] = []
+        for (const fc of fnCalls) {
+          const result = await executeToolCall(fc.name, fc.args ?? {}, toolCtx)
+          responseParts.push({
+            functionResponse: {
+              name: fc.name,
+              response: { result },
+            },
+          })
+        }
+        contents.push({ role: 'user', parts: responseParts })
+
+        if (step === MAX_TOOL_STEPS - 1) {
+          const { content: synthesis } = await callGemini(
+            apiKey,
+            systemInstruction,
+            contents,
+            'none',
+          )
+          finalText = extractVisibleText(synthesis)
+        }
       }
     }
 
@@ -1342,8 +1516,11 @@ Deno.serve(async (req: Request) => {
           : 'Mình đã tiếp nhận yêu cầu của bạn.'
     }
   } catch (err) {
+    if (err instanceof GeminiApiError) {
+      return jsonResponse({ error: err.message, code: err.code }, err.status)
+    }
     const errMsg = err instanceof Error ? err.message : 'Lỗi không xác định khi gọi Gemini.'
-    return jsonResponse({ error: errMsg }, 502)
+    return jsonResponse({ error: errMsg, code: 'GEMINI_UPSTREAM_ERROR' }, 502)
   }
 
   const userCreatedAt = new Date().toISOString()
