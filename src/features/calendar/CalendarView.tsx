@@ -1,14 +1,18 @@
 import * as React from 'react'
 import {
   Bell,
+  BellOff,
   BellRing,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   List,
+  Loader2,
   MapPin,
   Plus,
   Repeat,
+  Smartphone,
   Sparkles,
 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
@@ -22,6 +26,14 @@ import {
   requestDesktopNotificationPermission,
   type DesktopNotificationStatus,
 } from '@/lib/sound'
+import {
+  getCurrentDevicePushState,
+  sendTestWebPush,
+  subscribeDeviceToPush,
+  unsubscribeDeviceFromPush,
+  type DevicePushStatus,
+} from '@/lib/pushNotifications'
+import { useAuth } from '@/features/auth/AuthContext'
 import { useToast } from '@/components/ui/toast'
 import {
   CALENDAR_COLOR_META,
@@ -54,6 +66,7 @@ function readDefaultViewMode(): CalendarViewMode {
 }
 
 export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProps) {
+  const { user } = useAuth()
   const { toast } = useToast()
   const [viewMode, setViewMode] = React.useState<CalendarViewMode>(() => readDefaultViewMode())
   const [anchorDate, setAnchorDate] = React.useState<Date>(() => new Date())
@@ -61,12 +74,30 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
   const [notifStatus, setNotifStatus] = React.useState<DesktopNotificationStatus>(() =>
     getDesktopNotificationStatus(),
   )
+  const [pushStatus, setPushStatus] = React.useState<DevicePushStatus | null>(null)
+  const [pushBusy, setPushBusy] = React.useState(false)
+  const [testPushBusy, setTestPushBusy] = React.useState(false)
 
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [editingEvent, setEditingEvent] = React.useState<CalendarEvent | null>(null)
   const [slotPrefill, setSlotPrefill] = React.useState<CalendarSlotPrefill | null>(null)
 
   const weekScrollRef = React.useRef<HTMLDivElement>(null)
+
+  // Hydrate current device's Web Push subscription state from browser + Supabase
+  React.useEffect(() => {
+    if (!user?.id) return
+    let cancelled = false
+    void getCurrentDevicePushState(user.id).then((status) => {
+      if (!cancelled) {
+        setPushStatus(status)
+        setNotifStatus(getDesktopNotificationStatus())
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id])
 
   // Live current time tick every 30s for the red indicator bar
   React.useEffect(() => {
@@ -148,20 +179,71 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
     })
   }
 
-  const handleRequestNotification = async () => {
-    const next = await requestDesktopNotificationPermission()
-    setNotifStatus(next)
-    if (next === 'granted') {
+  const handleEnablePush = async () => {
+    if (!user?.id) return
+    setPushBusy(true)
+    try {
+      const updated = await subscribeDeviceToPush(user.id)
+      setPushStatus(updated)
+      setNotifStatus(getDesktopNotificationStatus())
       toast({
-        title: 'Đã bật thông báo trình duyệt',
-        description: 'Personal Hub sẽ nhắc bạn đúng giờ và trước lịch hẹn.',
+        title: 'Đã bật thông báo đẩy cho thiết bị này',
+        description: 'Bạn sẽ nhận nhắc lịch ngay cả khi tắt trình duyệt hoặc khóa màn hình.',
         variant: 'success',
       })
-    } else if (next === 'denied') {
+    } catch (err) {
+      // Fallback to basic desktop permission check if browser lacks PushManager
+      if (!pushStatus?.supported) {
+        const perm = await requestDesktopNotificationPermission()
+        setNotifStatus(perm)
+      }
       toast({
-        title: 'Quyền thông báo đang bị chặn',
-        description: 'Bạn vẫn nhận được âm thanh & thẻ nhắc việc ngay trong ứng dụng.',
+        title: 'Chưa thể bật thông báo đẩy',
+        description:
+          err instanceof Error
+            ? err.message
+            : 'Kiểm tra quyền thông báo trên trình duyệt hoặc thêm ứng dụng vào Màn hình chính.',
       })
+    } finally {
+      setPushBusy(false)
+    }
+  }
+
+  const handleDisablePush = async () => {
+    if (!user?.id) return
+    setPushBusy(true)
+    try {
+      const updated = await unsubscribeDeviceFromPush(user.id)
+      setPushStatus(updated)
+      toast({
+        title: 'Đã tắt thông báo đẩy trên thiết bị này',
+        description: 'Bạn vẫn nhận được thẻ nhắc & âm thanh khi đang mở Personal Hub.',
+      })
+    } finally {
+      setPushBusy(false)
+    }
+  }
+
+  const handleTestReminder = async () => {
+    onTriggerTestReminder()
+    if (!pushStatus?.subscribed) return
+    setTestPushBusy(true)
+    try {
+      const res = await sendTestWebPush(pushStatus.endpoint)
+      if (res.ok) {
+        toast({
+          title: 'Đã gửi Web Push thử nghiệm',
+          description: `Đã bắn thông báo đẩy thật tới ${res.sent} thiết bị đã đăng ký.`,
+          variant: 'success',
+        })
+      } else if (res.message) {
+        toast({
+          title: 'Không thể gửi Web Push thử nghiệm',
+          description: res.message,
+        })
+      }
+    } finally {
+      setTestPushBusy(false)
     }
   }
 
@@ -274,38 +356,52 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
             ))}
           </div>
 
-          {/* Notification Permission Toggle */}
-          {notifStatus !== 'unsupported' && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void handleRequestNotification()}
-              data-testid="calendar-enable-notif-btn"
-              className="h-8 gap-1.5 text-xs"
-            >
+          {/* Push Notification Enable / Status Toggle */}
+          <Button
+            type="button"
+            size="sm"
+            variant={pushStatus?.subscribed ? 'outline' : 'outline'}
+            disabled={pushBusy}
+            onClick={() => void handleEnablePush()}
+            data-testid="calendar-enable-notif-btn"
+            className={cn(
+              'h-8 gap-1.5 text-xs',
+              pushStatus?.subscribed &&
+                'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15',
+            )}
+          >
+            {pushBusy ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : pushStatus?.subscribed ? (
+              <CheckCircle2 className="size-3.5" />
+            ) : (
               <BellRing
                 className={cn(
                   'size-3.5',
                   notifStatus === 'granted' ? 'text-primary' : 'text-muted-foreground',
                 )}
               />
-              <span className="hidden sm:inline">
-                {notifStatus === 'granted' ? 'Thông báo: Bật' : 'Bật thông báo'}
-              </span>
-            </Button>
-          )}
+            )}
+            <span>
+              {pushStatus?.subscribed ? 'Thông báo đẩy: Bật' : 'Bật thông báo'}
+            </span>
+          </Button>
 
           {/* Test Notification Trigger */}
           <Button
             type="button"
             size="sm"
             variant="secondary"
-            onClick={onTriggerTestReminder}
+            disabled={testPushBusy}
+            onClick={() => void handleTestReminder()}
             data-testid="calendar-test-notif-btn"
             className="h-8 gap-1.5 text-xs"
           >
-            <Bell className="size-3.5 text-primary" />
+            {testPushBusy ? (
+              <Loader2 className="size-3.5 animate-spin text-primary" />
+            ) : (
+              <Bell className="size-3.5 text-primary" />
+            )}
             <span>Test thông báo</span>
           </Button>
 
@@ -321,6 +417,66 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
             <span>Tạo sự kiện</span>
           </Button>
         </div>
+      </div>
+
+      {/* Mobile Push Status & iPhone PWA Guidance Strip */}
+      <div
+        data-testid="calendar-push-status-bar"
+        className={cn(
+          'flex flex-col gap-2 rounded-xl border px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between',
+          pushStatus?.subscribed
+            ? 'border-emerald-500/30 bg-emerald-500/[0.06]'
+            : pushStatus?.needsIosInstall
+              ? 'border-amber-500/35 bg-amber-500/[0.07]'
+              : 'border-slate-200/70 dark:border-white/[0.06] bg-card/70',
+        )}
+      >
+        <div className="flex items-start gap-2.5 min-w-0">
+          {pushStatus?.subscribed ? (
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+          ) : (
+            <Smartphone className="mt-0.5 size-4 shrink-0 text-primary" />
+          )}
+          <div className="space-y-0.5 leading-relaxed">
+            {pushStatus?.subscribed ? (
+              <p className="font-medium text-foreground">
+                Đã bật thông báo đẩy cho thiết bị này
+                {pushStatus.deviceCount > 1 && (
+                  <span className="ml-1.5 font-mono text-[11px] text-muted-foreground">
+                    ({pushStatus.deviceCount} thiết bị đang đồng bộ)
+                  </span>
+                )}
+              </p>
+            ) : pushStatus?.needsIosInstall ? (
+              <p className="font-medium text-foreground">
+                Trên iPhone: bấm <strong>Chia sẻ (Share) → Thêm vào MH chính</strong>, sau đó mở Personal Hub từ màn hình chính để bật thông báo đẩy khóa màn hình.
+              </p>
+            ) : (
+              <p className="text-muted-foreground">
+                Bấm <strong className="text-foreground">Bật thông báo</strong> để nhận nhắc lịch đẩy trên điện thoại ngay cả khi khóa màn hình.
+              </p>
+            )}
+            {!pushStatus?.needsIosInstall && (
+              <p className="text-[11px] text-muted-foreground">
+                Mẹo iPhone: mở bằng Safari → bấm <strong>Chia sẻ → Thêm vào MH chính</strong> để nhận thông báo đẩy như ứng dụng gốc.
+              </p>
+            )}
+          </div>
+        </div>
+
+        {pushStatus?.subscribed && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={pushBusy}
+            onClick={() => void handleDisablePush()}
+            className="h-7 shrink-0 gap-1.5 self-end text-[11px] text-muted-foreground hover:text-destructive sm:self-center"
+          >
+            <BellOff className="size-3.5" />
+            Tắt thiết bị này
+          </Button>
+        )}
       </div>
 
       {/* ================================================================

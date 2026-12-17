@@ -58,6 +58,17 @@ function ViewFallback() {
   return <WorkspaceSkeleton />
 }
 
+function readInitialTabFromUrl(): NavTab {
+  if (typeof window === 'undefined') return 'dashboard'
+  try {
+    const tab = new URLSearchParams(window.location.search).get('tab')
+    if (tab === 'calendar') return 'calendar'
+  } catch {
+    // Ignore malformed URL
+  }
+  return 'dashboard'
+}
+
 function AuthenticatedWorkspace() {
   const { username, avatarUrl, signOut } = useAuth()
   const {
@@ -78,10 +89,38 @@ function AuthenticatedWorkspace() {
     patchSettings,
   } = useData()
 
-  const [activeTab, setActiveTab] = React.useState<NavTab>('dashboard')
+  const [activeTab, setActiveTab] = React.useState<NavTab>(() => readInitialTabFromUrl())
   const [quickCaptureOpen, setQuickCaptureOpen] = React.useState(false)
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false)
   const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false)
+
+  // Listen for Service Worker notification clicks while the app is already open
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return
+    try {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('tab') === 'calendar') {
+        setActiveTab('calendar')
+        params.delete('tab')
+        const nextSearch = params.toString()
+        const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
+        window.history.replaceState({}, '', cleanUrl)
+      }
+    } catch {
+      // Ignore history API issues
+    }
+
+    if (!('serviceWorker' in navigator)) return
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'OPEN_CALENDAR_TAB') {
+        setActiveTab('calendar')
+      }
+    }
+    navigator.serviceWorker.addEventListener('message', handleSwMessage)
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', handleSwMessage)
+    }
+  }, [])
 
   const layoutMode = settings.layoutMode
   const pomodoro = usePomodoro()

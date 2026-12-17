@@ -45,6 +45,19 @@ const { resolveNowAndNext, resolveMergedNowAndNext, getBlockStatus, parseHHMMToM
 const { expandCalendarEventsForRange, layoutDayTimedOccurrences } = await import(
   '@/features/calendar/calendarUtils'
 )
+const { buildGoogleCalendarUrl, buildRRuleBody, generateIcsContent } = await import(
+  '@/features/calendar/calendarExport'
+)
+const {
+  base64UrlToBytes,
+  bytesToBase64Url,
+  createVapidAuthHeader,
+  encryptWebPushPayload,
+} = await import(
+  pathToFileURL(
+    path.join(projectRoot, 'supabase/functions/send-calendar-reminders/webPush.ts'),
+  ).href
+)
 const { parseAndValidateBackup } = await import('@/db/backup')
 const { computeCourseProgress } = await import('@/features/study/courseUtils')
 const { addDaysToKey, getTodayKey, getTomorrowKey, toLocalDateKey } = await import('@/lib/date')
@@ -382,4 +395,158 @@ test('layoutDayTimedOccurrences packs overlapping events cleanly and resolveMerg
   assert.equal(merged.currentProgressPct, 50)
   assert.equal(merged.nextEntry?.title, 'Học tiếng Anh')
   assert.equal(merged.minutesUntilNext, 90)
+})
+
+test('buildGoogleCalendarUrl and generateIcsContent produce RFC 5545 output with RRULE and VALARM blocks', () => {
+  const timedEvent = {
+    id: 'evt-export-1',
+    title: 'Học Giải tích 2, Nhóm A',
+    description: 'Chuẩn bị bài tập chương 4\nMang theo máy tính',
+    location: 'Phòng A2;304',
+    startAt: '2026-12-18T02:00:00.000Z',
+    endAt: '2026-12-18T03:30:00.000Z',
+    allDay: false,
+    color: 'study',
+    recurrence: 'weekly',
+    recurrenceDays: [1, 3, 5],
+    recurrenceUntil: '2027-01-31',
+    reminders: [0, 10, 1440],
+  }
+
+  assert.equal(buildRRuleBody(timedEvent), 'FREQ=WEEKLY;BYDAY=MO,WE,FR;UNTIL=20270131T235959Z')
+
+  const gcalUrl = new URL(buildGoogleCalendarUrl(timedEvent))
+  assert.equal(gcalUrl.origin + gcalUrl.pathname, 'https://calendar.google.com/calendar/render')
+  assert.equal(gcalUrl.searchParams.get('action'), 'TEMPLATE')
+  assert.equal(gcalUrl.searchParams.get('text'), 'Học Giải tích 2, Nhóm A')
+  assert.equal(gcalUrl.searchParams.get('dates'), '20261218T020000Z/20261218T033000Z')
+  assert.equal(gcalUrl.searchParams.get('location'), 'Phòng A2;304')
+  assert.equal(
+    gcalUrl.searchParams.get('recur'),
+    'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;UNTIL=20270131T235959Z',
+  )
+
+  const ics = generateIcsContent(timedEvent, new Date('2026-12-17T00:00:00.000Z'))
+  assert.ok(ics.includes('BEGIN:VCALENDAR\r\n'))
+  assert.ok(ics.includes('END:VCALENDAR\r\n'))
+  assert.ok(ics.includes('DTSTART:20261218T020000Z\r\n'))
+  assert.ok(ics.includes('DTEND:20261218T033000Z\r\n'))
+  assert.ok(ics.includes('RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR;UNTIL=20270131T235959Z\r\n'))
+  assert.ok(ics.includes('LOCATION:Phòng A2\\;304\r\n'))
+  assert.ok(ics.includes('TRIGGER:PT0S\r\n'))
+  assert.ok(ics.includes('TRIGGER:-PT10M\r\n'))
+  assert.ok(ics.includes('TRIGGER:-P1D\r\n'))
+  assert.equal(ics.match(/BEGIN:VALARM/g)?.length, 3)
+
+  // All-day event uses exclusive +1 day end date
+  const allDayEvent = {
+    ...timedEvent,
+    startAt: new Date(2026, 11, 24, 0, 0, 0).toISOString(),
+    endAt: new Date(2026, 11, 24, 23, 59, 59).toISOString(),
+    allDay: true,
+    recurrence: 'none',
+    recurrenceDays: [],
+    recurrenceUntil: null,
+    reminders: [60],
+  }
+  const allDayGcal = new URL(buildGoogleCalendarUrl(allDayEvent))
+  assert.equal(allDayGcal.searchParams.get('dates'), '20261224/20261225')
+  const allDayIcs = generateIcsContent(allDayEvent)
+  assert.ok(allDayIcs.includes('DTSTART;VALUE=DATE:20261224\r\n'))
+  assert.ok(allDayIcs.includes('DTEND;VALUE=DATE:20261225\r\n'))
+  assert.ok(allDayIcs.includes('TRIGGER:-PT1H\r\n'))
+})
+
+test('webPush RFC 8292 VAPID JWT verifies cleanly and RFC 8291 aes128gcm round-trips to exact plaintext', async () => {
+  // 1. Generate ephemeral VAPID ECDSA P-256 keypair and test signing + signature verification
+  const vapidPair = await crypto.subtle.generateKey(
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    true,
+    ['sign', 'verify'],
+  )
+  const vapidPubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', vapidPair.publicKey))
+  const vapidPrivJwk = await crypto.subtle.exportKey('jwk', vapidPair.privateKey)
+  const vapidPublicKey = bytesToBase64Url(vapidPubRaw)
+  const vapidPrivateKey = vapidPrivJwk.d
+
+  const headerVal = await createVapidAuthHeader('https://fcm.googleapis.com/fcm/send/abc123', {
+    publicKey: vapidPublicKey,
+    privateKey: vapidPrivateKey,
+    subject: 'mailto:admin@personalhub.app',
+  })
+  assert.ok(headerVal.startsWith('vapid t='))
+  const match = /^vapid t=([^,]+), k=(.+)$/.exec(headerVal)
+  assert.ok(match)
+  assert.equal(match[2], vapidPublicKey)
+
+  const [jwtHeader, jwtPayload, jwtSig] = match[1].split('.')
+  const verified = await crypto.subtle.verify(
+    { name: 'ECDSA', hash: 'SHA-256' },
+    vapidPair.publicKey,
+    base64UrlToBytes(jwtSig),
+    new TextEncoder().encode(`${jwtHeader}.${jwtPayload}`),
+  )
+  assert.equal(verified, true)
+  const decodedPayload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(jwtPayload)))
+  assert.equal(decodedPayload.aud, 'https://fcm.googleapis.com')
+  assert.equal(decodedPayload.sub, 'mailto:admin@personalhub.app')
+
+  // 2. Generate subscriber ECDH P-256 keypair + 16-byte auth secret and test full RFC 8291 decrypt
+  const uaPair = await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true,
+    ['deriveBits'],
+  )
+  const uaPubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', uaPair.publicKey))
+  const authSecret = crypto.getRandomValues(new Uint8Array(16))
+
+  const original = JSON.stringify({
+    title: 'Họp đồ án tốt nghiệp',
+    body: 'Còn 10 phút nữa • 14:00 – 15:00',
+    url: '/?tab=calendar',
+  })
+  const encrypted = await encryptWebPushPayload(
+    new TextEncoder().encode(original),
+    bytesToBase64Url(uaPubRaw),
+    bytesToBase64Url(authSecret),
+  )
+
+  // Parse RFC 8188 header: salt(16) || rs(4) || idlen(1=65) || asPub(65) || ciphertext
+  const salt = encrypted.slice(0, 16)
+  const idlen = encrypted[20]
+  assert.equal(idlen, 65)
+  const asPubRaw = encrypted.slice(21, 21 + 65)
+  const ciphertext = encrypted.slice(21 + 65)
+
+  const asPubKey = await crypto.subtle.importKey(
+    'raw',
+    asPubRaw,
+    { name: 'ECDH', namedCurve: 'P-256' },
+    false,
+    [],
+  )
+  const shared = new Uint8Array(
+    await crypto.subtle.deriveBits({ name: 'ECDH', public: asPubKey }, uaPair.privateKey, 256),
+  )
+
+  const hmac = async (k, d) => {
+    const key = await crypto.subtle.importKey('raw', k, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+    return new Uint8Array(await crypto.subtle.sign('HMAC', key, d))
+  }
+  const enc = (s) => new TextEncoder().encode(s)
+  const concat = (...arrs) => Buffer.concat(arrs.map((a) => Buffer.from(a)))
+
+  const prkKey = await hmac(authSecret, shared)
+  const ikm = await hmac(prkKey, concat(enc('WebPush: info\0'), uaPubRaw, asPubRaw, new Uint8Array([1])))
+  const prk = await hmac(salt, ikm)
+  const cek = (await hmac(prk, concat(enc('Content-Encoding: aes128gcm\0'), new Uint8Array([1])))).slice(0, 16)
+  const nonce = (await hmac(prk, concat(enc('Content-Encoding: nonce\0'), new Uint8Array([1])))).slice(0, 12)
+
+  const aesKey = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['decrypt'])
+  const decryptedPadded = new Uint8Array(
+    await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce }, aesKey, ciphertext),
+  )
+  assert.equal(decryptedPadded[decryptedPadded.length - 1], 0x02)
+  const recovered = new TextDecoder().decode(decryptedPadded.slice(0, -1))
+  assert.equal(recovered, original)
 })

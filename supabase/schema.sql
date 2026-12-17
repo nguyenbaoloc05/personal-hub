@@ -478,21 +478,93 @@ create index if not exists idx_pomodoro_sessions_course_id on public.pomodoro_se
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 
 -- ============================================================================
--- RLS Policies for calendar_events
+-- Migration: Web Push Subscriptions, Notification Deduplication & pg_cron/pg_net
 -- ============================================================================
 
-drop policy if exists "calendar_events_select_own" on public.calendar_events;
-create policy "calendar_events_select_own" on public.calendar_events
+create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
+
+create table if not exists public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  endpoint text not null,
+  p256dh text not null,
+  auth text not null,
+  user_agent text not null default '',
+  timezone text not null default 'Asia/Ho_Chi_Minh',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint push_subscriptions_user_endpoint_key unique (user_id, endpoint)
+);
+
+create index if not exists idx_push_subscriptions_user_id
+  on public.push_subscriptions(user_id);
+
+alter table public.push_subscriptions enable row level security;
+
+drop policy if exists "push_subscriptions_select_own" on public.push_subscriptions;
+create policy "push_subscriptions_select_own" on public.push_subscriptions
   for select using ((select auth.uid()) = user_id);
 
-drop policy if exists "calendar_events_insert_own" on public.calendar_events;
-create policy "calendar_events_insert_own" on public.calendar_events
+drop policy if exists "push_subscriptions_insert_own" on public.push_subscriptions;
+create policy "push_subscriptions_insert_own" on public.push_subscriptions
   for insert with check ((select auth.uid()) = user_id);
 
-drop policy if exists "calendar_events_update_own" on public.calendar_events;
-create policy "calendar_events_update_own" on public.calendar_events
+drop policy if exists "push_subscriptions_update_own" on public.push_subscriptions;
+create policy "push_subscriptions_update_own" on public.push_subscriptions
   for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
-drop policy if exists "calendar_events_delete_own" on public.calendar_events;
-create policy "calendar_events_delete_own" on public.calendar_events
+drop policy if exists "push_subscriptions_delete_own" on public.push_subscriptions;
+create policy "push_subscriptions_delete_own" on public.push_subscriptions
   for delete using ((select auth.uid()) = user_id);
+
+create table if not exists public.sent_notifications (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.calendar_events(id) on delete cascade,
+  reminder_minutes integer not null,
+  occurrence_at timestamptz not null,
+  sent_at timestamptz not null default now(),
+  constraint sent_notifications_unique_occurrence unique (event_id, reminder_minutes, occurrence_at)
+);
+
+create index if not exists idx_sent_notifications_sent_at
+  on public.sent_notifications(sent_at);
+
+alter table public.sent_notifications enable row level security;
+
+drop policy if exists "sent_notifications_select_own" on public.sent_notifications;
+create policy "sent_notifications_select_own" on public.sent_notifications
+  for select using (
+    exists (
+      select 1
+      from public.calendar_events e
+      where e.id = sent_notifications.event_id
+        and e.user_id = (select auth.uid())
+    )
+  );
+
+create or replace function public.get_push_runtime_secrets()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, vault
+as $$
+declare
+  v_result jsonb;
+begin
+  select coalesce(jsonb_object_agg(name, decrypted_secret), '{}'::jsonb)
+  into v_result
+  from vault.decrypted_secrets
+  where name in (
+    'vapid_public_key',
+    'vapid_private_key',
+    'vapid_subject',
+    'cron_secret',
+    'project_url'
+  );
+  return v_result;
+end;
+$$;
+
+revoke all on function public.get_push_runtime_secrets() from public, anon, authenticated;
+grant execute on function public.get_push_runtime_secrets() to service_role;

@@ -2,6 +2,8 @@ import * as React from 'react'
 import {
   Bell,
   Calendar,
+  CalendarPlus,
+  Download,
   ExternalLink,
   MapPin,
   Plus,
@@ -41,6 +43,11 @@ import {
   toLocalTimeInput,
   WEEKDAY_OPTIONS,
 } from './calendarUtils'
+import {
+  buildGoogleCalendarUrl,
+  downloadIcsFile,
+  type ExportableCalendarEvent,
+} from './calendarExport'
 import { cn } from '@/lib/utils'
 
 export interface CalendarSlotPrefill {
@@ -240,6 +247,75 @@ export function CalendarEventDialog({
     } finally {
       setSaving(false)
     }
+  }
+
+  const exportableEvent = React.useMemo<ExportableCalendarEvent | null>(() => {
+    const trimmed = title.trim()
+    if (!trimmed || !startDate) return null
+    const effectiveEndDate = endDate || startDate
+    const startObj = allDay
+      ? combineLocalDateTime(startDate, '00:00')
+      : combineLocalDateTime(startDate, startTime)
+    const endObj = allDay
+      ? new Date(combineLocalDateTime(effectiveEndDate, '23:59').getTime() + 59_000)
+      : combineLocalDateTime(effectiveEndDate, endTime)
+    if (
+      !Number.isFinite(startObj.getTime()) ||
+      !Number.isFinite(endObj.getTime()) ||
+      endObj.getTime() < startObj.getTime()
+    ) {
+      return null
+    }
+    const finalRecDays =
+      recurrence === 'weekly'
+        ? recurrenceDays.length > 0
+          ? [...new Set(recurrenceDays)].sort((a, b) => a - b)
+          : [startObj.getDay()]
+        : []
+    return {
+      id: event?.id,
+      title: trimmed,
+      description: description.trim(),
+      location: location.trim(),
+      startAt: startObj.toISOString(),
+      endAt: endObj.toISOString(),
+      allDay,
+      color,
+      recurrence,
+      recurrenceDays: finalRecDays,
+      recurrenceUntil: recurrence === 'none' ? null : recurrenceUntil || null,
+      reminders,
+    }
+  }, [
+    event?.id,
+    title,
+    description,
+    location,
+    startDate,
+    startTime,
+    endDate,
+    endTime,
+    allDay,
+    color,
+    recurrence,
+    recurrenceDays,
+    recurrenceUntil,
+    reminders,
+  ])
+
+  const googleCalendarUrl = React.useMemo(
+    () => (exportableEvent ? buildGoogleCalendarUrl(exportableEvent) : null),
+    [exportableEvent],
+  )
+
+  const handleDownloadIcs = () => {
+    if (!exportableEvent) return
+    downloadIcsFile(exportableEvent)
+    toast({
+      title: 'Đã tải file .ics',
+      description: 'Mở file bằng app Lịch trên iPhone/Android để thêm kèm đầy đủ mốc nhắc.',
+      variant: 'success',
+    })
   }
 
   return (
@@ -565,6 +641,53 @@ export function CalendarEventDialog({
           </div>
 
           {error && <p className="text-xs text-destructive">{error}</p>}
+
+          {/* Instant Export to Mobile / Native Calendar Apps */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/70 dark:border-white/[0.06] bg-muted/20 px-3 py-2">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Xuất sang lịch điện thoại
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {googleCalendarUrl ? (
+                <a
+                  href={googleCalendarUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="cal-export-gcal-btn"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[11px] font-medium text-foreground transition-colors hover:bg-accent"
+                >
+                  <CalendarPlus className="size-3.5 text-primary" />
+                  <span>Mở Google Calendar</span>
+                  <ExternalLink className="size-3 opacity-60" />
+                </a>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled
+                  data-testid="cal-export-gcal-btn"
+                  className="h-7 gap-1.5 px-2.5 text-[11px]"
+                >
+                  <CalendarPlus className="size-3.5" />
+                  Mở Google Calendar
+                </Button>
+              )}
+
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!exportableEvent}
+                onClick={handleDownloadIcs}
+                data-testid="cal-export-ics-btn"
+                className="h-7 gap-1.5 px-2.5 text-[11px]"
+              >
+                <Download className="size-3.5 text-primary" />
+                Tải file .ics
+              </Button>
+            </div>
+          </div>
 
           <DialogFooter className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
