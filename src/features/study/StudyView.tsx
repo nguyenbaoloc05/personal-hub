@@ -31,6 +31,8 @@ interface StudyViewProps {
   tasks: Task[]
   sessions: PomodoroSession[]
   onStartPomodoroForTask: (task: Task) => void
+  hideEmbeddedAnalytics?: boolean
+  onOpenWrappedTab?: () => void
 }
 
 export function StudyView({
@@ -38,6 +40,8 @@ export function StudyView({
   tasks,
   sessions,
   onStartPomodoroForTask,
+  hideEmbeddedAnalytics = false,
+  onOpenWrappedTab,
 }: StudyViewProps) {
   const { toast } = useToast()
   const { deleteCourse, seedSampleData } = useData()
@@ -106,17 +110,19 @@ export function StudyView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setWrappedOpen(true)}
-            data-testid="study-open-wrapped-btn"
-            className="gap-1.5 border-primary/35 bg-primary/[0.08] text-primary hover:bg-primary/15"
-          >
-            <Sparkles className="size-3.5" />
-            Tổng kết tuần
-          </Button>
+          {!hideEmbeddedAnalytics && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => (onOpenWrappedTab ? onOpenWrappedTab() : setWrappedOpen(true))}
+              data-testid="study-open-wrapped-btn"
+              className="gap-1.5 border-primary/35 bg-primary/[0.08] text-primary hover:bg-primary/15"
+            >
+              <Sparkles className="size-3.5" />
+              Tổng kết tuần
+            </Button>
+          )}
           <Button
             size="sm"
             onClick={() => {
@@ -131,11 +137,15 @@ export function StudyView({
         </div>
       </div>
 
-      {/* Analytics Panel (Today / This Week Focus Minutes + 7-day chart) */}
-      <FocusStatsPanel sessions={sessions} courses={courses} tasks={tasks} />
+      {!hideEmbeddedAnalytics && (
+        <>
+          {/* Analytics Panel (Today / This Week Focus Minutes + 7-day chart) */}
+          <FocusStatsPanel sessions={sessions} courses={courses} tasks={tasks} />
 
-      {/* Laptop Desk Telemetry (12-Week GitHub Heatmap & Daily Minimum Streak) */}
-      <DeskTelemetryPanel sessions={sessions} tasks={tasks} courses={courses} />
+          {/* Laptop Desk Telemetry (12-Week GitHub Heatmap & Daily Minimum Streak) */}
+          <DeskTelemetryPanel sessions={sessions} tasks={tasks} courses={courses} />
+        </>
+      )}
 
       {/* Upcoming Deadlines Countdown Strip */}
       {upcomingDeadlines.length > 0 && (

@@ -1,18 +1,21 @@
 import * as React from 'react'
 import {
-  Activity,
-  Bot,
   CalendarDays,
   Check,
   CheckSquare,
+  ChevronDown,
+  ChevronRight,
   Columns2,
   Cpu,
   FileCode2,
   GraduationCap,
   Keyboard,
+  LayoutDashboard,
   LayoutGrid,
   LogOut,
   Maximize2,
+  Menu,
+  Orbit,
   PanelLeftClose,
   PanelLeftOpen,
   Pause,
@@ -21,9 +24,7 @@ import {
   Search,
   Settings,
   Sparkles,
-  Terminal,
   Timer,
-  Users,
   WifiOff,
   X,
 } from 'lucide-react'
@@ -53,33 +54,32 @@ export interface NavItemDef {
   label: string
   shortLabel: string
   icon: React.ComponentType<{ className?: string }>
-  shortcut: string
 }
 
-export const COMMAND_CENTER_TABS: NavItemDef[] = [
-  { id: 'dashboard', label: 'Tổng quan', shortLabel: 'Tổng quan', icon: Terminal, shortcut: '1' },
-  { id: 'calendar', label: 'Lịch', shortLabel: 'Lịch', icon: CalendarDays, shortcut: '2' },
-  { id: 'todo', label: 'Nhiệm vụ', shortLabel: 'Tasks', icon: CheckSquare, shortcut: '3' },
-  { id: 'pomodoro', label: 'Pomodoro', shortLabel: 'Focus', icon: Timer, shortcut: '4' },
-  { id: 'study', label: 'Học tập', shortLabel: 'Study', icon: GraduationCap, shortcut: '5' },
-  { id: 'collab', label: 'Học chung / Nhóm', shortLabel: 'Nhóm', icon: Users, shortcut: '6' },
-  { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '7' },
-  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '8' },
+export const PRIMARY_NAV_ITEMS: NavItemDef[] = [
+  { id: 'dashboard', label: 'Tổng quan', shortLabel: 'Tổng quan', icon: LayoutDashboard },
+  { id: 'calendar', label: 'Lịch', shortLabel: 'Lịch', icon: CalendarDays },
+  { id: 'todo', label: 'Nhiệm vụ', shortLabel: 'Nhiệm vụ', icon: CheckSquare },
+  { id: 'pomodoro', label: 'Tập trung', shortLabel: 'Tập trung', icon: Timer },
 ]
 
-export const CLEAN_MODE_TABS: NavItemDef[] = [
-  { id: 'dashboard', label: 'Tập trung', shortLabel: 'Focus', icon: Sparkles, shortcut: '1' },
-  { id: 'calendar', label: 'Lịch', shortLabel: 'Lịch', icon: CalendarDays, shortcut: '2' },
-  { id: 'study', label: 'Học tập', shortLabel: 'Study', icon: GraduationCap, shortcut: '3' },
-  { id: 'collab', label: 'Học chung / Nhóm', shortLabel: 'Nhóm', icon: Users, shortcut: '4' },
-  { id: 'telemetry', label: 'Thống kê', shortLabel: 'Streak', icon: Activity, shortcut: '5' },
-  { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '6' },
-  { id: 'scratchpad', label: 'Ghi chú nhanh', shortLabel: 'Notes', icon: FileCode2, shortcut: '7' },
-  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '8' },
-]
+export function getToolNavItems(layoutMode: LayoutMode): NavItemDef[] {
+  const base: NavItemDef[] = [
+    { id: 'study', label: 'Học tập & Thống kê', shortLabel: 'Học tập', icon: GraduationCap },
+    { id: 'ai', label: 'AI Workbench', shortLabel: 'AI Tools', icon: Cpu },
+  ]
+  if (layoutMode === 'clean') {
+    base.push({ id: 'scratchpad', label: 'Ghi chú nhanh', shortLabel: 'Ghi chú', icon: FileCode2 })
+  }
+  return base
+}
 
 export function getNavTabsForLayout(layoutMode: LayoutMode): NavItemDef[] {
-  return layoutMode === 'clean' ? CLEAN_MODE_TABS : COMMAND_CENTER_TABS
+  return [
+    ...PRIMARY_NAV_ITEMS,
+    ...getToolNavItems(layoutMode),
+    { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings },
+  ]
 }
 
 interface AppShellProps {
@@ -100,19 +100,32 @@ interface AppShellProps {
   hubName: string | null
   displayHubName: string
   todayCount: number
-  inboxCount: number
   isOnline?: boolean
   isSyncing?: boolean
   miniTimer?: MiniTimerInfo
   children: React.ReactNode
 }
 
+const SIDEBAR_COLLAPSED_KEY = 'pph-sidebar-collapsed'
+const TOOLS_FOLDER_OPEN_KEY = 'pph-sidebar-tools-open'
+
 function readInitialCollapsed(): boolean {
   try {
-    return localStorage.getItem('pph-sidebar-collapsed') === '1'
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
   } catch {
     return false
   }
+}
+
+function readInitialToolsOpen(layoutMode: LayoutMode): boolean {
+  try {
+    const raw = localStorage.getItem(TOOLS_FOLDER_OPEN_KEY)
+    if (raw === '1') return true
+    if (raw === '0') return false
+  } catch {
+    // Ignore storage errors
+  }
+  return layoutMode !== 'clean'
 }
 
 export function AppShell({
@@ -133,7 +146,6 @@ export function AppShell({
   hubName,
   displayHubName,
   todayCount,
-  inboxCount,
   isOnline = true,
   isSyncing = false,
   miniTimer,
@@ -141,12 +153,28 @@ export function AppShell({
 }: AppShellProps) {
   const { theme } = useTheme()
   const [collapsed, setCollapsed] = React.useState<boolean>(() => readInitialCollapsed())
+  const [toolsOpen, setToolsOpen] = React.useState<boolean>(() => readInitialToolsOpen(layoutMode))
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
+
   const [editingHubName, setEditingHubName] = React.useState(false)
   const [draftHubName, setDraftHubName] = React.useState('')
   const [savingHubName, setSavingHubName] = React.useState(false)
   const hubInputRef = React.useRef<HTMLInputElement>(null)
+
   const quickCaptureShortcut = React.useMemo(() => getQuickCaptureShortcutLabel(), [])
   const defaultHubName = React.useMemo(() => getDefaultHubName(username), [username])
+
+  const toolItems = React.useMemo(() => getToolNavItems(layoutMode), [layoutMode])
+  const allNavItems = React.useMemo(() => getNavTabsForLayout(layoutMode), [layoutMode])
+  const activeNavItem = allNavItems.find((i) => i.id === activeTab) ?? PRIMARY_NAV_ITEMS[0]
+  const isToolTabActive = toolItems.some((item) => item.id === activeTab)
+  const isMenuTabActive = isToolTabActive || activeTab === 'settings'
+
+  React.useEffect(() => {
+    if (isToolTabActive && !toolsOpen) {
+      setToolsOpen(true)
+    }
+  }, [isToolTabActive, toolsOpen])
 
   React.useEffect(() => {
     if (editingHubName) {
@@ -154,6 +182,30 @@ export function AppShell({
       hubInputRef.current?.select()
     }
   }, [editingHubName])
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0')
+      } catch {
+        // Ignore storage errors
+      }
+      return next
+    })
+  }
+
+  const toggleToolsFolder = () => {
+    setToolsOpen((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(TOOLS_FOLDER_OPEN_KEY, next ? '1' : '0')
+      } catch {
+        // Ignore storage errors
+      }
+      return next
+    })
+  }
 
   const startEditingHubName = () => {
     setDraftHubName(hubName ?? displayHubName)
@@ -180,21 +232,6 @@ export function AppShell({
       setSavingHubName(false)
     }
   }
-
-  const toggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev
-      try {
-        localStorage.setItem('pph-sidebar-collapsed', next ? '1' : '0')
-      } catch {
-        // Ignore storage errors
-      }
-      return next
-    })
-  }
-
-  const navItems = getNavTabsForLayout(layoutMode)
-  const activeNavItem = navItems.find((i) => i.id === activeTab) ?? navItems[0]
 
   const hideMiniTimer =
     activeTab === 'pomodoro' || (layoutMode === 'clean' && activeTab === 'dashboard')
@@ -285,11 +322,7 @@ export function AppShell({
                     title={displayHubName}
                   >
                     <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs transition-transform duration-150 group-hover/brand:scale-[1.03]">
-                      {layoutMode === 'clean' ? (
-                        <Sparkles className="size-3.5" />
-                      ) : (
-                        <Terminal className="size-3.5" />
-                      )}
+                      <Orbit className="size-3.5" />
                     </div>
                     <span
                       data-testid="sidebar-hub-name"
@@ -331,84 +364,122 @@ export function AppShell({
           )}
         </div>
 
-        {/* Quick Capture (Ctrl+K) */}
-        <div className={cn('p-2.5', collapsed && 'flex justify-center')}>
+        {/* Top Action Stack: Quick Capture (Ctrl+K) + AI Agent (Alt+A) */}
+        <div className={cn('space-y-1.5 p-2.5', collapsed && 'flex flex-col items-center')}>
           {collapsed ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              onClick={onOpenQuickCapture}
-              aria-label={`Quick Capture (${quickCaptureShortcut})`}
-              title={`Quick Capture (${quickCaptureShortcut})`}
-              className="size-9 bg-background/70"
-            >
-              <Search className="size-4" />
-            </Button>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenQuickCapture}
-              data-testid="sidebar-quick-capture-btn"
-              className="flex w-full items-center justify-between rounded-lg border border-border bg-background/60 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-ring/50 hover:text-foreground cursor-pointer"
-            >
-              <span className="flex items-center gap-2 truncate">
-                <Search className="size-3.5 shrink-0" />
-                <span className="truncate">Quick Capture</span>
-              </span>
-              <kbd
-                data-testid="sidebar-shortcut-kbd"
-                className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground shrink-0"
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                onClick={onOpenQuickCapture}
+                aria-label={`Quick Capture (${quickCaptureShortcut})`}
+                title={`Quick Capture (${quickCaptureShortcut})`}
+                className="size-9 bg-background/70"
               >
-                {quickCaptureShortcut}
-              </kbd>
-            </button>
+                <Search className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                onClick={onOpenAgent}
+                data-testid="sidebar-agent-btn"
+                aria-label="AI Agent (Alt+A)"
+                title="AI Agent (Alt+A)"
+                className={cn(
+                  'size-9 transition-colors',
+                  agentOpen
+                    ? 'border-primary/60 bg-primary/18 text-primary'
+                    : 'border-primary/30 bg-primary/[0.08] text-primary hover:bg-primary/15',
+                )}
+              >
+                <Sparkles className="size-4" />
+              </Button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onOpenQuickCapture}
+                data-testid="sidebar-quick-capture-btn"
+                className="flex w-full items-center justify-between rounded-lg border border-border bg-background/60 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-ring/50 hover:text-foreground cursor-pointer"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <Search className="size-3.5 shrink-0" />
+                  <span className="truncate">Quick Capture</span>
+                </span>
+                <kbd
+                  data-testid="sidebar-shortcut-kbd"
+                  className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground shrink-0"
+                >
+                  {quickCaptureShortcut}
+                </kbd>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenAgent}
+                data-testid="sidebar-agent-btn"
+                className={cn(
+                  'flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all duration-150 cursor-pointer',
+                  agentOpen
+                    ? 'border-primary/50 bg-primary/16 text-primary shadow-2xs'
+                    : 'border-primary/25 bg-primary/[0.08] text-foreground hover:border-primary/45 hover:bg-primary/[0.14]',
+                )}
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <Sparkles className="size-3.5 shrink-0 text-primary" />
+                  <span className="truncate">AI Agent</span>
+                </span>
+                <kbd className="rounded border border-primary/25 bg-background/70 px-1.5 py-0.5 font-mono text-[10px] text-primary/90 shrink-0">
+                  Alt+A
+                </kbd>
+              </button>
+            </>
           )}
         </div>
 
-        {/* Navigation Tabs */}
+        {/* Navigation: 4 Primary Items + Collapsible "Công cụ" Folder */}
         <nav
-          className={cn('flex-1 space-y-1 py-1', collapsed ? 'px-2' : 'px-2.5')}
+          className={cn('flex-1 overflow-y-auto py-1 space-y-3', collapsed ? 'px-2' : 'px-2.5')}
           aria-label="Điều hướng chính"
         >
-          {navItems.map((item) => {
-            const Icon = item.icon
-            const active = activeTab === item.id
-            const showTodayBadge =
-              ((layoutMode === 'command-center' && item.id === 'todo') ||
-                (layoutMode === 'clean' && item.id === 'dashboard')) &&
-              todayCount > 0
+          {/* 4 Always-Visible Primary Items (No redundant 1..8 shortcut numbers) */}
+          <div className="space-y-0.5">
+            {PRIMARY_NAV_ITEMS.map((item) => {
+              const Icon = item.icon
+              const active = activeTab === item.id
+              const showTodayBadge = item.id === 'todo' && todayCount > 0
 
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onTabChange(item.id)}
-                title={collapsed ? `${item.label} (${item.shortcut})` : undefined}
-                aria-label={item.label}
-                className={cn(
-                  'relative flex w-full items-center rounded-lg text-[13px] font-medium transition-colors cursor-pointer',
-                  collapsed ? 'justify-center h-9 px-0' : 'justify-between h-9 px-2.5',
-                  active
-                    ? 'bg-accent text-foreground'
-                    : 'text-muted-foreground hover:bg-accent/55 hover:text-foreground',
-                )}
-              >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-primary"
-                  />
-                )}
-                <span className={cn('flex items-center', !collapsed && 'gap-2.5 min-w-0')}>
-                  <Icon
-                    className={cn('size-4 shrink-0', active && 'text-primary')}
-                  />
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                </span>
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onTabChange(item.id)}
+                  data-testid={`nav-item-${item.id}`}
+                  title={collapsed ? item.label : undefined}
+                  aria-label={item.label}
+                  className={cn(
+                    'relative flex w-full items-center rounded-lg text-[13px] font-medium transition-colors cursor-pointer',
+                    collapsed ? 'justify-center h-9 px-0' : 'justify-between h-9 px-2.5',
+                    active
+                      ? 'bg-accent text-foreground'
+                      : 'text-muted-foreground hover:bg-accent/55 hover:text-foreground',
+                  )}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-primary"
+                    />
+                  )}
+                  <span className={cn('flex items-center', !collapsed && 'gap-2.5 min-w-0')}>
+                    <Icon className={cn('size-4 shrink-0', active && 'text-primary')} />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </span>
 
-                {!collapsed &&
-                  (showTodayBadge ? (
+                  {!collapsed && showTodayBadge && (
                     <span
                       className={cn(
                         'rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums',
@@ -419,18 +490,77 @@ export function AppShell({
                     >
                       {todayCount}
                     </span>
-                  ) : (
-                    <span className="font-mono text-[10px] text-muted-foreground/55">
-                      {item.shortcut}
-                    </span>
-                  ))}
+                  )}
 
-                {collapsed && showTodayBadge && (
-                  <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />
+                  {collapsed && showTodayBadge && (
+                    <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Collapsible "Công cụ" Folder */}
+          <div className="space-y-0.5">
+            {collapsed ? (
+              <div className="mx-auto my-2 h-px w-6 bg-border/70" />
+            ) : (
+              <button
+                type="button"
+                onClick={toggleToolsFolder}
+                data-testid="sidebar-tools-folder-btn"
+                aria-expanded={toolsOpen}
+                className="flex w-full items-center justify-between rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground/85 transition-colors hover:text-foreground cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5">
+                  {toolsOpen ? (
+                    <ChevronDown className="size-3.5 shrink-0" />
+                  ) : (
+                    <ChevronRight className="size-3.5 shrink-0" />
+                  )}
+                  <span>Công cụ</span>
+                </span>
+                {!toolsOpen && isToolTabActive && (
+                  <span className="size-1.5 rounded-full bg-primary" />
                 )}
               </button>
-            )
-          })}
+            )}
+
+            {(collapsed || toolsOpen) && (
+              <div className={cn('space-y-0.5', !collapsed && 'pl-2')}>
+                {toolItems.map((item) => {
+                  const Icon = item.icon
+                  const active = activeTab === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onTabChange(item.id)}
+                      data-testid={`nav-item-${item.id}`}
+                      title={collapsed ? item.label : undefined}
+                      aria-label={item.label}
+                      className={cn(
+                        'relative flex w-full items-center rounded-lg text-[13px] font-medium transition-colors cursor-pointer',
+                        collapsed ? 'justify-center h-9 px-0' : 'gap-2.5 h-8.5 px-2.5',
+                        active
+                          ? 'bg-accent text-foreground'
+                          : 'text-muted-foreground hover:bg-accent/55 hover:text-foreground',
+                      )}
+                    >
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-primary"
+                        />
+                      )}
+                      <Icon className={cn('size-4 shrink-0', active && 'text-primary')} />
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         </nav>
 
         {/* Background Mini-Timer */}
@@ -510,50 +640,84 @@ export function AppShell({
           </div>
         )}
 
-        {/* Minimal Sidebar Footer: Sync Status & Keyboard Shortcuts with pb-3 breathing room */}
+        {/* Fixed Compact Sidebar Footer (pb-3): Settings + Green Sync Status Dot */}
         <div
           className={cn(
-            'border-t border-slate-200/60 dark:border-white/[0.05] px-2.5 pt-2.5 pb-3.5 flex items-center',
-            collapsed ? 'justify-center' : 'justify-between gap-2',
+            'border-t border-slate-200/60 dark:border-white/[0.05] px-2.5 pt-2 pb-3',
+            collapsed && 'px-2 flex justify-center',
           )}
         >
-          {!collapsed && (
-            <div className="flex items-center gap-1.5 min-w-0 font-mono text-[10px] text-muted-foreground/85 tabular-nums">
-              {!isOnline ? (
-                <span className="inline-flex items-center gap-1 text-amber-500">
-                  <WifiOff className="size-3" />
-                  Ngoại tuyến
-                </span>
-              ) : (
-                <>
-                  <span
-                    className={cn(
-                      'size-1.5 rounded-full shrink-0',
-                      isSyncing ? 'bg-[var(--accent-secondary)] animate-pulse' : 'bg-primary',
-                    )}
-                  />
-                  <span className="truncate">
-                    {isSyncing
-                      ? 'Đang đồng bộ...'
-                      : inboxCount > 0
-                        ? `Inbox · ${inboxCount}`
-                        : 'Đã đồng bộ'}
-                  </span>
-                </>
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={() => onTabChange('settings')}
+              data-testid="nav-item-settings"
+              title="Cài đặt"
+              aria-label="Cài đặt"
+              className={cn(
+                'relative flex size-9 items-center justify-center rounded-lg transition-colors cursor-pointer',
+                activeTab === 'settings'
+                  ? 'bg-accent text-primary'
+                  : 'text-muted-foreground hover:bg-accent/55 hover:text-foreground',
               )}
-            </div>
-          )}
+            >
+              <Settings className="size-4" />
+              <span
+                className={cn(
+                  'absolute right-1.5 bottom-1.5 size-1.5 rounded-full',
+                  !isOnline
+                    ? 'bg-amber-500'
+                    : isSyncing
+                      ? 'bg-[var(--accent-secondary)] animate-pulse'
+                      : 'bg-primary',
+                )}
+              />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onTabChange('settings')}
+              data-testid="nav-item-settings"
+              className={cn(
+                'relative flex w-full items-center justify-between gap-2 rounded-lg px-2.5 h-8.5 text-[13px] font-medium transition-colors cursor-pointer',
+                activeTab === 'settings'
+                  ? 'bg-accent text-foreground'
+                  : 'text-muted-foreground hover:bg-accent/55 hover:text-foreground',
+              )}
+            >
+              {activeTab === 'settings' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-2 bottom-2 w-0.5 rounded-r bg-primary"
+                />
+              )}
+              <span className="flex items-center gap-2 min-w-0">
+                <Settings
+                  className={cn('size-4 shrink-0', activeTab === 'settings' && 'text-primary')}
+                />
+                <span className="truncate">Cài đặt</span>
+              </span>
 
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onOpenShortcuts}
-            aria-label="Phím tắt nhanh (?)"
-            title="Phím tắt nhanh (?)"
-            className="size-7 text-muted-foreground hover:text-foreground shrink-0"
-          >
-            <Keyboard className="size-3.5" />
-          </Button>
+              <span className="inline-flex items-center gap-1.5 shrink-0 font-mono text-[10px] text-muted-foreground/85">
+                {!isOnline ? (
+                  <>
+                    <WifiOff className="size-3 text-amber-500" />
+                    <span className="text-amber-500">Ngoại tuyến</span>
+                  </>
+                ) : (
+                  <>
+                    <span
+                      className={cn(
+                        'size-1.5 rounded-full shrink-0',
+                        isSyncing ? 'bg-[var(--accent-secondary)] animate-pulse' : 'bg-emerald-500',
+                      )}
+                    />
+                    <span>{isSyncing ? 'Đang lưu...' : 'Đã đồng bộ'}</span>
+                  </>
+                )}
+              </span>
+            </button>
+          )}
         </div>
       </aside>
 
@@ -565,11 +729,7 @@ export function AppShell({
           className="flex items-center gap-2 min-w-0 cursor-pointer"
         >
           <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            {layoutMode === 'clean' ? (
-              <Sparkles className="size-3.5" />
-            ) : (
-              <Terminal className="size-3.5" />
-            )}
+            <Orbit className="size-3.5" />
           </div>
           <span
             data-testid="mobile-hub-name"
@@ -614,17 +774,6 @@ export function AppShell({
           />
 
           <Button
-            variant={agentOpen ? 'secondary' : 'ghost'}
-            size="icon-sm"
-            onClick={onOpenAgent}
-            data-testid="mobile-agent-btn"
-            aria-label="Mở AI Agent (Alt+A)"
-            title="Mở AI Agent (Alt+A)"
-          >
-            <Bot className={cn('size-4', agentOpen && 'text-primary')} />
-          </Button>
-
-          <Button
             variant="ghost"
             size="icon-sm"
             onClick={onOpenQuickCapture}
@@ -652,33 +801,13 @@ export function AppShell({
           collapsed ? 'md:pl-[64px]' : 'md:pl-[220px]',
         )}
       >
-        {/* Minimal Linear-Style Desktop Top Header (single source of truth for Layout, Theme & Profile) */}
+        {/* Ultra-Clean Desktop Top Header: Page Title (left) + Layout, Theme, Avatar, Sign Out (right) */}
         <header className="hidden md:flex sticky top-0 z-20 h-13 items-center justify-between gap-4 border-b border-slate-200/60 dark:border-white/[0.05] bg-background/75 px-6 lg:px-8 backdrop-blur-md">
           <h2 className="font-heading truncate text-sm font-semibold tracking-tight text-foreground">
             {activeNavItem?.label ?? displayHubName}
           </h2>
 
           <div className="flex items-center gap-2 shrink-0">
-            {/* AI Agent Quick Drawer Trigger (Alt+A) */}
-            <button
-              type="button"
-              onClick={onOpenAgent}
-              data-testid="header-agent-btn"
-              title="Mở Hub AI Agent (Alt+A)"
-              className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 cursor-pointer',
-                agentOpen
-                  ? 'border-primary/50 bg-primary/14 text-primary shadow-2xs'
-                  : 'border-border bg-card/80 text-foreground hover:border-primary/40 hover:bg-accent',
-              )}
-            >
-              <Bot className="size-3.5 text-primary" />
-              <span>AI Agent</span>
-              <kbd className="hidden lg:inline-block rounded border border-border/80 bg-muted/70 px-1 py-0 font-mono text-[9px] text-muted-foreground">
-                Alt+A
-              </kbd>
-            </button>
-
             {/* Layout Mode Pill */}
             <div
               data-testid="layout-mode-switcher"
@@ -752,7 +881,7 @@ export function AppShell({
           </div>
         </header>
 
-        {/* Main Content — Generous Linear/Vercel Breathing Room */}
+        {/* Main Content */}
         <main className="flex-1 min-w-0">
           <div
             className={cn(
@@ -813,25 +942,156 @@ export function AppShell({
         </div>
       )}
 
-      {/* Mobile Bottom Tab Bar — scrollable crisp pills for 8 tabs with generous touch targets */}
+      {/* Mobile Menu Slide-Up Sheet (AI Agent + Công cụ + Cài đặt) */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 bg-black/30 backdrop-blur-[1px] animate-overlay-in"
+          />
+          <div
+            role="dialog"
+            aria-label="Menu công cụ & AI Agent"
+            data-testid="mobile-menu-sheet"
+            className="fixed bottom-16 left-3 right-3 z-50 rounded-2xl border border-border bg-card/96 p-3 shadow-2xl backdrop-blur-md space-y-2.5"
+          >
+            <div className="flex items-center justify-between px-1">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Công cụ &amp; Trợ lý
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Đóng menu"
+                className="rounded-md p-1 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {/* Featured AI Agent Button */}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false)
+                onOpenAgent()
+              }}
+              data-testid="mobile-menu-agent-btn"
+              className="flex w-full items-center justify-between rounded-xl border border-primary/35 bg-primary/[0.10] px-3.5 py-2.5 text-left text-xs font-semibold text-foreground transition-colors hover:bg-primary/15 cursor-pointer"
+            >
+              <span className="flex items-center gap-2.5">
+                <Sparkles className="size-4 text-primary" />
+                <span>Hub AI Agent</span>
+              </span>
+              <span className="font-mono text-[10px] text-primary">Alt+A</span>
+            </button>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {toolItems.map((item) => {
+                const Icon = item.icon
+                const active = activeTab === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false)
+                      onTabChange(item.id)
+                    }}
+                    className={cn(
+                      'flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer',
+                      active
+                        ? 'border-primary/40 bg-primary/10 text-foreground'
+                        : 'border-border/80 bg-background/60 text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <Icon className={cn('size-4 shrink-0', active && 'text-primary')} />
+                    <span className="truncate">{item.shortLabel}</span>
+                  </button>
+                )
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  onTabChange('settings')
+                }}
+                className={cn(
+                  'flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer',
+                  activeTab === 'settings'
+                    ? 'border-primary/40 bg-primary/10 text-foreground'
+                    : 'border-border/80 bg-background/60 text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <Settings className={cn('size-4 shrink-0', activeTab === 'settings' && 'text-primary')} />
+                <span className="truncate">Cài đặt</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  onOpenShortcuts()
+                }}
+                className="flex items-center gap-2 rounded-xl border border-border/80 bg-background/60 px-3 py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <Keyboard className="size-4 shrink-0" />
+                <span className="truncate">Phím tắt</span>
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-border/60 px-1 pt-2 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px]">
+                <span
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    !isOnline
+                      ? 'bg-amber-500'
+                      : isSyncing
+                        ? 'bg-[var(--accent-secondary)] animate-pulse'
+                        : 'bg-emerald-500',
+                  )}
+                />
+                {!isOnline ? 'Ngoại tuyến' : isSyncing ? 'Đang đồng bộ...' : 'Đã đồng bộ'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  onSignOut()
+                }}
+                className="inline-flex items-center gap-1 text-xs font-medium text-destructive cursor-pointer"
+              >
+                <LogOut className="size-3.5" />
+                Đăng xuất
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Bottom Tab Bar — Strictly 4 Primary Tabs + 1 Menu/AI Trigger (Zero Cramping) */}
       <nav
         aria-label="Điều hướng di động"
-        className="fixed bottom-0 left-0 right-0 z-30 flex h-15 items-stretch overflow-x-auto no-scrollbar border-t border-border bg-background/90 px-1 backdrop-blur-md md:hidden"
+        data-testid="mobile-bottom-nav"
+        className="fixed bottom-0 left-0 right-0 z-30 grid h-15 grid-cols-5 border-t border-border bg-background/92 px-1 backdrop-blur-md md:hidden"
       >
-        {navItems.map((item) => {
+        {PRIMARY_NAV_ITEMS.map((item) => {
           const Icon = item.icon
-          const active = activeTab === item.id
-          const showBadge =
-            ((layoutMode === 'command-center' && item.id === 'todo') ||
-              (layoutMode === 'clean' && item.id === 'dashboard')) &&
-            todayCount > 0
+          const active = activeTab === item.id && !mobileMenuOpen
+          const showBadge = item.id === 'todo' && todayCount > 0
           return (
             <button
               key={item.id}
               type="button"
-              onClick={() => onTabChange(item.id)}
+              onClick={() => {
+                setMobileMenuOpen(false)
+                onTabChange(item.id)
+              }}
               className={cn(
-                'relative flex min-w-[56px] flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors cursor-pointer shrink-0',
+                'relative flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors cursor-pointer',
                 active ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
@@ -844,13 +1104,38 @@ export function AppShell({
               <Icon className={cn('size-4', active && 'text-primary stroke-[2.25]')} />
               <span className="truncate max-w-full">{item.shortLabel}</span>
               {showBadge && (
-                <span className="absolute right-[12%] top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9px] font-semibold text-primary-foreground tabular-nums">
+                <span className="absolute right-[16%] top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9px] font-semibold text-primary-foreground tabular-nums">
                   {todayCount > 99 ? '99+' : todayCount}
                 </span>
               )}
             </button>
           )
         })}
+
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          data-testid="mobile-bottom-menu-btn"
+          aria-expanded={mobileMenuOpen}
+          className={cn(
+            'relative flex flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors cursor-pointer',
+            mobileMenuOpen || isMenuTabActive ? 'text-foreground' : 'text-muted-foreground',
+          )}
+        >
+          {(mobileMenuOpen || isMenuTabActive) && (
+            <span
+              aria-hidden="true"
+              className="absolute top-0 left-3 right-3 h-0.5 rounded-b bg-primary"
+            />
+          )}
+          <Menu
+            className={cn(
+              'size-4',
+              (mobileMenuOpen || isMenuTabActive) && 'text-primary stroke-[2.25]',
+            )}
+          />
+          <span className="truncate max-w-full">Menu</span>
+        </button>
       </nav>
     </div>
   )

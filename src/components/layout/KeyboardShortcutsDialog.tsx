@@ -20,8 +20,7 @@ const SHORTCUT_GROUPS: Array<{
     title: 'Điều hướng & Command Palette',
     items: [
       { keys: ['Ctrl', 'K'], label: 'Mở Quick Capture, tìm kiếm toàn cục & chạy lệnh' },
-      { keys: ['Alt', 'A'], label: 'Mở / đóng trợ lý Hub AI Agent (Gemini Function Calling)' },
-      { keys: ['1', '–', '8'], label: 'Chuyển nhanh 8 tab chính (gồm Lịch & Học chung / Nhóm)' },
+      { keys: ['Alt', 'A'], label: 'Mở / đóng trợ lý Hub AI Agent' },
       { keys: ['?'], label: 'Mở bảng phím tắt nhanh này' },
     ],
   },

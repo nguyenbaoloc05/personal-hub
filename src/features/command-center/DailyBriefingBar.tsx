@@ -68,7 +68,7 @@ export function DailyBriefingBar({ onNavigate, onOpenWeeklyWrapped }: DailyBrief
         <div className="min-w-0">
           <h1 className="font-heading truncate text-lg font-semibold tracking-tight sm:text-xl">
             {greeting.text},{' '}
-            <span className="text-primary">@{username ?? 'engineer'}</span>
+            <span className="text-primary">@{username ?? 'bạn'}</span>
           </h1>
           <p className="truncate text-xs text-muted-foreground">
             {stats.dueToday > 0

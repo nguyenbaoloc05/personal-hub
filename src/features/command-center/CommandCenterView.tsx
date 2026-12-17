@@ -32,7 +32,6 @@ import { NowNextHud } from './NowNextHud'
 import { DailyBriefingBar } from './DailyBriefingBar'
 import { QuickLaunchDock } from './QuickLaunchDock'
 import { QuickScratchpad } from './QuickScratchpad'
-import { DeskTelemetryPanel } from '@/features/analytics/DeskTelemetryPanel'
 import { cn } from '@/lib/utils'
 
 interface CommandCenterViewProps {
@@ -332,9 +331,6 @@ export function CommandCenterView({
               )}
             </CardContent>
           </Card>
-
-          {/* 5. Laptop Desk Telemetry (12-Week Heatmap & Streak) */}
-          <DeskTelemetryPanel sessions={sessions} tasks={tasks} courses={courses} />
         </div>
 
         {/* Right Column: Seamless Quick Scratchpad */}

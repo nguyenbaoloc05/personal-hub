@@ -35,23 +35,23 @@ import {
 import { OnboardingModal } from '@/features/onboarding/OnboardingModal'
 import { WeeklyWrappedDialog } from '@/features/analytics/WeeklyWrappedDialog'
 
+import type { TasksSubTab } from '@/features/todo/TasksHubView'
+import type { FocusSubTab } from '@/features/pomodoro/FocusHubView'
+import type { StudyAnalyticsSubTab } from '@/features/study/StudyAnalyticsHubView'
+
 const CalendarView = React.lazy(() =>
   import('@/features/calendar/CalendarView').then((m) => ({ default: m.CalendarView })),
 )
-const CollabView = React.lazy(() =>
-  import('@/features/collab/CollabView').then((m) => ({ default: m.CollabView })),
+const TasksHubView = React.lazy(() =>
+  import('@/features/todo/TasksHubView').then((m) => ({ default: m.TasksHubView })),
 )
-const TodoView = React.lazy(() =>
-  import('@/features/todo/TodoView').then((m) => ({ default: m.TodoView })),
+const FocusHubView = React.lazy(() =>
+  import('@/features/pomodoro/FocusHubView').then((m) => ({ default: m.FocusHubView })),
 )
-const PomodoroView = React.lazy(() =>
-  import('@/features/pomodoro/PomodoroView').then((m) => ({ default: m.PomodoroView })),
-)
-const StudyView = React.lazy(() =>
-  import('@/features/study/StudyView').then((m) => ({ default: m.StudyView })),
-)
-const TelemetryView = React.lazy(() =>
-  import('@/features/analytics/TelemetryView').then((m) => ({ default: m.TelemetryView })),
+const StudyAnalyticsHubView = React.lazy(() =>
+  import('@/features/study/StudyAnalyticsHubView').then((m) => ({
+    default: m.StudyAnalyticsHubView,
+  })),
 )
 const ScratchpadView = React.lazy(() =>
   import('@/features/command-center/ScratchpadView').then((m) => ({ default: m.ScratchpadView })),
@@ -101,6 +101,9 @@ function AuthenticatedWorkspace() {
   } = useData()
 
   const [activeTab, setActiveTab] = React.useState<NavTab>(() => readInitialTabFromUrl())
+  const [tasksSubTab, setTasksSubTab] = React.useState<TasksSubTab>('personal')
+  const [focusSubTab, setFocusSubTab] = React.useState<FocusSubTab>('pomodoro')
+  const [studySubTab, setStudySubTab] = React.useState<StudyAnalyticsSubTab>('study')
   const [quickCaptureOpen, setQuickCaptureOpen] = React.useState(false)
   const [agentOpen, setAgentOpen] = React.useState(false)
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false)
@@ -176,15 +179,31 @@ function AuthenticatedWorkspace() {
     () => tasks.filter((t) => isTaskInFilter(t, 'today', todayKey)).length,
     [tasks, todayKey],
   )
-  const inboxCount = React.useMemo(
-    () => tasks.filter((t) => isTaskInFilter(t, 'inbox', todayKey)).length,
-    [tasks, todayKey],
+
+  // Smart unified navigation: maps legacy /go targets directly to the matching Hub sub-tab
+  const navigateTo = React.useCallback(
+    (tab: NavTab) => {
+      if (tab === 'collab') {
+        setTasksSubTab('team')
+        setActiveTab('todo')
+        return
+      }
+      if (tab === 'telemetry') {
+        setStudySubTab('stats')
+        setActiveTab('study')
+        return
+      }
+      const allowed = getNavTabsForLayout(layoutMode).map((t) => t.id)
+      setActiveTab(allowed.includes(tab) ? tab : 'dashboard')
+    },
+    [layoutMode],
   )
 
   // Global keyboard shortcuts:
-  // - Ctrl+K: Quick Capture & Command Palette
+  // - Ctrl+K / Cmd+K: Quick Capture & Command Palette
+  // - Alt+A: Toggle Hub AI Agent Drawer
   // - Alt+1..Alt+9: Quick Launch first 9 Work Zone links in new tab
-  // - 1..6: Switch active layout's 6 main tabs
+  // - ?: Open Keyboard Shortcuts Dialog
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -231,27 +250,22 @@ function AuthenticatedWorkspace() {
       if (e.key === '?') {
         e.preventDefault()
         setShortcutsOpen((prev) => !prev)
-        return
-      }
-
-      const tabs = getNavTabsForLayout(layoutMode)
-      const matched = tabs.find((t) => t.shortcut === e.key)
-      if (matched) {
-        setActiveTab(matched.id)
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [pomodoro.state.focusMode, settings.workLinks, layoutMode])
+  }, [pomodoro.state.focusMode, settings.workLinks])
 
   const handleStartPomodoroForTask = (task: Task) => {
     void pomodoro.startForTask(task.id)
+    setFocusSubTab('pomodoro')
     setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro')
   }
 
   const handleStartCustomPomodoro = (minutes: number) => {
     void pomodoro.startCustomFocus(minutes)
+    setFocusSubTab('pomodoro')
     setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro')
   }
 
@@ -289,40 +303,42 @@ function AuthenticatedWorkspace() {
           remainingMs: pomodoro.displayRemainingMs,
           taskTitle: pomodoro.selectedTask?.title ?? null,
           onTogglePause: () => void pomodoro.toggleStartPause(),
-          onOpenPomodoro: () =>
-            setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro'),
+          onOpenPomodoro: () => {
+            setFocusSubTab('pomodoro')
+            setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro')
+          },
           onOpenFocusMode: () => void pomodoro.setFocusMode(true),
         }
       : undefined
 
   const isViewingEmbeddedAudioPlayer =
-    activeTab === 'pomodoro' || (layoutMode === 'clean' && activeTab === 'dashboard')
+    (activeTab === 'pomodoro' && focusSubTab === 'pomodoro') ||
+    (layoutMode === 'clean' && activeTab === 'dashboard')
 
   return (
     <FocusAudioProvider>
       <AppShell
         activeTab={activeTab}
-      layoutMode={layoutMode}
-      onTabChange={setActiveTab}
-      onLayoutModeChange={handleLayoutModeChange}
-      onSelectTheme={handleSelectTheme}
-      onOpenQuickCapture={() => setQuickCaptureOpen(true)}
-      onOpenAgent={() => setAgentOpen((prev) => !prev)}
-      agentOpen={agentOpen}
-      onOpenShortcuts={() => setShortcutsOpen(true)}
-      onOpenAvatarPicker={() => setAvatarPickerOpen(true)}
-      onSignOut={() => void signOut()}
-      onUpdateHubName={handleUpdateHubName}
-      username={username}
-      avatarUrl={avatarUrl}
-      hubName={hubName}
-      displayHubName={displayHubName}
-      todayCount={todayCount}
-      inboxCount={inboxCount}
-      isOnline={isOnline}
-      isSyncing={isSyncing}
-      miniTimer={miniTimer}
-    >
+        layoutMode={layoutMode}
+        onTabChange={navigateTo}
+        onLayoutModeChange={handleLayoutModeChange}
+        onSelectTheme={handleSelectTheme}
+        onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+        onOpenAgent={() => setAgentOpen((prev) => !prev)}
+        agentOpen={agentOpen}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenAvatarPicker={() => setAvatarPickerOpen(true)}
+        onSignOut={() => void signOut()}
+        onUpdateHubName={handleUpdateHubName}
+        username={username}
+        avatarUrl={avatarUrl}
+        hubName={hubName}
+        displayHubName={displayHubName}
+        todayCount={todayCount}
+        isOnline={isOnline}
+        isSyncing={isSyncing}
+        miniTimer={miniTimer}
+      >
       {!isOnline && (
         <div
           data-testid="offline-banner"
@@ -353,8 +369,7 @@ function AuthenticatedWorkspace() {
           <div className="flex items-start gap-2 min-w-0">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <div className="leading-relaxed">
-              <strong>Lỗi đồng bộ Supabase:</strong> {syncError} — hãy đảm bảo bạn đã chạy{' '}
-              <code className="font-mono">supabase/schema.sql</code> trong Supabase SQL Editor.
+              <strong>Lỗi đồng bộ dữ liệu:</strong> {syncError}
             </div>
           </div>
           <Button
@@ -393,7 +408,7 @@ function AuthenticatedWorkspace() {
                 timeBlocks={timeBlocks}
                 calendarEvents={calendarEvents}
                 scratchpadNotes={scratchpadNotes}
-                onNavigate={setActiveTab}
+                onNavigate={navigateTo}
                 onOpenQuickCapture={() => setQuickCaptureOpen(true)}
                 onOpenWeeklyWrapped={() => setWeeklyWrappedOpen(true)}
                 onStartPomodoroForTask={handleStartPomodoroForTask}
@@ -407,10 +422,10 @@ function AuthenticatedWorkspace() {
             />
           )}
 
-          {activeTab === 'collab' && <CollabView />}
-
           {activeTab === 'todo' && (
-            <TodoView
+            <TasksHubView
+              subTab={tasksSubTab}
+              onSubTabChange={setTasksSubTab}
               tasks={tasks}
               courses={courses}
               activePomodoroTaskId={
@@ -422,20 +437,24 @@ function AuthenticatedWorkspace() {
           )}
 
           {activeTab === 'pomodoro' && (
-            <PomodoroView tasks={tasks} courses={courses} sessions={sessions} />
+            <FocusHubView
+              subTab={focusSubTab}
+              onSubTabChange={setFocusSubTab}
+              tasks={tasks}
+              courses={courses}
+              sessions={sessions}
+            />
           )}
 
           {activeTab === 'study' && (
-            <StudyView
+            <StudyAnalyticsHubView
+              subTab={studySubTab}
+              onSubTabChange={setStudySubTab}
               courses={courses}
               tasks={tasks}
               sessions={sessions}
               onStartPomodoroForTask={handleStartPomodoroForTask}
             />
-          )}
-
-          {activeTab === 'telemetry' && (
-            <TelemetryView sessions={sessions} tasks={tasks} courses={courses} />
           )}
 
           {activeTab === 'scratchpad' && (
@@ -467,14 +486,14 @@ function AuthenticatedWorkspace() {
         tasks={tasks}
         courses={courses}
         scratchpadNotes={scratchpadNotes}
-        onNavigate={(tab) => {
-          const allowed = getNavTabsForLayout(layoutMode).map((t) => t.id)
-          setActiveTab(allowed.includes(tab) ? tab : 'dashboard')
-        }}
+        onNavigate={navigateTo}
         onOpenFocusMode={() => void pomodoro.setFocusMode(true)}
         onStartPomodoroForTask={handleStartPomodoroForTask}
         onStartCustomPomodoro={handleStartCustomPomodoro}
-        onOpenWeeklyWrapped={() => setWeeklyWrappedOpen(true)}
+        onOpenWeeklyWrapped={() => {
+          setStudySubTab('wrapped')
+          setActiveTab('study')
+        }}
         onOpenShortcuts={() => setShortcutsOpen(true)}
       />
 
@@ -506,9 +525,10 @@ function AuthenticatedWorkspace() {
       <FloatingAudioDock
         visible={!pomodoro.state.focusMode && !isViewingEmbeddedAudioPlayer}
         hasMobileMiniTimer={Boolean(miniTimer?.visible && !isViewingEmbeddedAudioPlayer)}
-        onOpenAudioPanel={() =>
+        onOpenAudioPanel={() => {
+          setFocusSubTab('pomodoro')
           setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro')
-        }
+        }}
       />
 
       <AgentDrawer
