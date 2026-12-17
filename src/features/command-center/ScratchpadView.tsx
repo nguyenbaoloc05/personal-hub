@@ -20,7 +20,7 @@ export function ScratchpadView({
           Scratchpad &amp; Quick Launch
         </h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Ghi chú dán nhanh đồng bộ Supabase và bộ lối tắt web cá nhân hóa (Work &amp; Break Zone).
+          Ghi chú dán nhanh đồng bộ tự động và bộ lối tắt web cá nhân hóa (Work &amp; Break Zone).
         </p>
       </div>
 

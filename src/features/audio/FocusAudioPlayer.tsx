@@ -110,7 +110,7 @@ export function FocusAudioPlayer({
         setAddFormOpen(false)
         toast({
           title: 'Đã lưu nguồn nhạc YouTube',
-          description: 'Danh sách nhạc học bài đã đồng bộ lên tài khoản Supabase của bạn.',
+          description: 'Danh sách nhạc học bài đã được đồng bộ vào tài khoản của bạn.',
           variant: 'success',
         })
       }
@@ -697,7 +697,7 @@ export function FocusAudioPlayer({
                         disabled={savingTrack || !newUrl.trim()}
                         className="h-7 text-xs"
                       >
-                        {savingTrack ? 'Đang lưu...' : 'Lưu vào Supabase'}
+                        {savingTrack ? 'Đang lưu...' : 'Lưu kênh'}
                       </Button>
                     </div>
                   </form>

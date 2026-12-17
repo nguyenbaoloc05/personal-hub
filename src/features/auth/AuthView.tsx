@@ -5,7 +5,7 @@ import {
   EyeOff,
   KeyRound,
   LogIn,
-  Terminal,
+  Orbit,
   UserPlus,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -87,25 +87,22 @@ export function AuthView() {
         />
       </div>
 
-      <div className="relative z-10 w-full max-w-md space-y-5">
-        {/* Engineer Header */}
+      <div className="relative z-10 w-full max-w-md space-y-6">
+        {/* Clean Brand Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="relative flex size-11 items-center justify-center rounded-xl border border-border bg-primary text-primary-foreground shadow-sm">
-            <Terminal className="size-5" />
+          <div className="relative flex size-12 items-center justify-center rounded-2xl border border-border/80 bg-primary text-primary-foreground shadow-sm">
+            <Orbit className="size-6" />
             <span
               aria-hidden="true"
               className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-background"
               style={{ backgroundColor: 'var(--accent-secondary)' }}
             />
           </div>
-          <div className="mt-3 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
-            PERSONAL PRODUCTIVITY HUB // MULTI-USER
-          </div>
-          <h1 className="font-heading mt-1 text-2xl font-semibold tracking-tight sm:text-[1.7rem]">
-            Engineer Command Center
+          <h1 className="font-heading mt-3.5 text-2xl font-semibold tracking-tight sm:text-[1.75rem]">
+            Orbit
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            Đồng bộ thời gian thực qua Supabase PostgreSQL &amp; RLS theo từng tài khoản.
+            Không gian học tập, quản lý lịch trình &amp; tập trung cá nhân.
           </p>
         </div>
 
@@ -113,12 +110,10 @@ export function AuthView() {
           <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-xs text-destructive space-y-1.5">
             <div className="flex items-center gap-2 font-semibold">
               <AlertCircle className="size-4 shrink-0" />
-              Thiếu cấu hình môi trường Supabase
+              Ứng dụng chưa hoàn tất kết nối máy chủ
             </div>
             <p className="leading-relaxed">
-              Vui lòng cấu hình <code className="font-mono">VITE_SUPABASE_URL</code> và{' '}
-              <code className="font-mono">VITE_SUPABASE_PUBLISHABLE_KEY</code> trong{' '}
-              <code className="font-mono">.env.local</code> (hoặc Environment Variables trên Vercel).
+              Vui lòng kiểm tra cấu hình môi trường trước khi đăng nhập.
             </p>
           </div>
         )}
@@ -159,41 +154,40 @@ export function AuthView() {
 
             <div>
               <CardTitle className="text-base">
-                {mode === 'login' ? 'Đăng nhập vào Workspace' : 'Tạo tài khoản mới'}
+                {mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản mới'}
               </CardTitle>
-              <CardDescription className="mt-1 text-xs">
-                {mode === 'login'
-                  ? 'Chỉ cần username và mật khẩu — không cần email cá nhân.'
-                  : 'Mỗi tài khoản có không gian dữ liệu riêng được bảo vệ bằng RLS.'}
-              </CardDescription>
+              {mode === 'login' && (
+                <CardDescription className="mt-1 text-xs">
+                  Chỉ cần tên đăng nhập và mật khẩu — không cần email cá nhân.
+                </CardDescription>
+              )}
             </div>
           </CardHeader>
 
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="auth-username" className="font-mono text-xs uppercase tracking-wider">
-                  Username
+                <Label htmlFor="auth-username" className="text-xs font-medium">
+                  Tên đăng nhập
                 </Label>
                 <Input
                   id="auth-username"
                   data-testid="auth-username-input"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="vd: engineer_01"
+                  placeholder="vd: ten_cua_ban"
                   autoComplete="username"
                   autoFocus
-                  className="font-mono"
                   disabled={!configured || submitting}
                   required
                 />
-                <p className="font-mono text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   Chữ cái không dấu, số, dấu gạch dưới (_) • tối thiểu 3 ký tự
                 </p>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="auth-password" className="font-mono text-xs uppercase tracking-wider">
+                <Label htmlFor="auth-password" className="text-xs font-medium">
                   Mật khẩu
                 </Label>
                 <div className="relative">
@@ -205,7 +199,7 @@ export function AuthView() {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Tối thiểu 6 ký tự"
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                    className="pr-9 font-mono"
+                    className="pr-9"
                     disabled={!configured || submitting}
                     required
                   />
@@ -222,10 +216,7 @@ export function AuthView() {
 
               {mode === 'register' && (
                 <div className="space-y-1.5">
-                  <Label
-                    htmlFor="auth-confirm-password"
-                    className="font-mono text-xs uppercase tracking-wider"
-                  >
+                  <Label htmlFor="auth-confirm-password" className="text-xs font-medium">
                     Xác nhận mật khẩu
                   </Label>
                   <Input
@@ -236,7 +227,6 @@ export function AuthView() {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Nhập lại mật khẩu"
                     autoComplete="new-password"
-                    className="font-mono"
                     disabled={!configured || submitting}
                     required
                   />
@@ -270,11 +260,6 @@ export function AuthView() {
             </form>
           </CardContent>
         </Card>
-
-        <p className="text-center font-mono text-[11px] text-muted-foreground">
-          Dữ liệu cục bộ trước đây có thể nhập lên tài khoản mới bằng nút{' '}
-          <span className="text-foreground">Import Local Data</span> trong Cài đặt.
-        </p>
       </div>
     </div>
   )

@@ -327,7 +327,7 @@ export function CalendarEventDialog({
             {event ? 'Chi tiết & Chỉnh sửa sự kiện' : 'Tạo sự kiện mới'}
           </DialogTitle>
           <DialogDescription>
-            Đồng bộ tự động lên Supabase và tích hợp nhắc nhở nền toàn ứng dụng.
+            Tự động đồng bộ giữa các thiết bị và tích hợp nhắc nhở trước giờ hẹn.
           </DialogDescription>
         </DialogHeader>
 

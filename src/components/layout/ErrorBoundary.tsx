@@ -41,7 +41,7 @@ export class ErrorBoundary extends React.Component<
           <div className="space-y-1.5">
             <h1 className="font-heading text-lg font-semibold">Đã gặp sự cố hiển thị</h1>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Dữ liệu của bạn trên Supabase vẫn an toàn. Hãy tải lại trang để tiếp tục làm việc.
+              Dữ liệu của bạn vẫn được lưu an toàn. Hãy tải lại trang để tiếp tục làm việc.
             </p>
           </div>
           {this.state.message && (

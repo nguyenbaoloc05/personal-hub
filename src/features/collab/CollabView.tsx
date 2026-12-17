@@ -15,7 +15,7 @@ export function CollabView() {
             Học chung &amp; Đồ án nhóm
           </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Cộng tác thời gian thực qua Supabase Realtime — giữ tập trung sâu và đồng bộ tiến độ tức thì.
+            Học tập cùng bạn bè và theo dõi tiến độ đồ án nhóm theo thời gian thực.
           </p>
         </div>
 

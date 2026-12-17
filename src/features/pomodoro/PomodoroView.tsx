@@ -259,7 +259,7 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
                     className="gap-1.5"
                     title={
                       state.phase === 'focus'
-                        ? 'Kết thúc sớm và ghi nhận phiên này vào Supabase'
+                        ? 'Kết thúc sớm và ghi nhận phiên này vào lịch sử tập trung'
                         : 'Bỏ qua giờ nghỉ'
                     }
                   >

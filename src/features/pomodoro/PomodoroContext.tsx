@@ -148,7 +148,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
             title: 'Hoàn thành phiên tập trung!',
             description: selectedTask
               ? `Đã cộng +1 phiên (${actualMinutes} phút) cho "${selectedTask.title}".`
-              : `Đã lưu ${actualMinutes} phút tập trung lên Supabase.`,
+              : `Đã lưu ${actualMinutes} phút tập trung vào tài khoản.`,
             variant: 'success',
           })
         } else {

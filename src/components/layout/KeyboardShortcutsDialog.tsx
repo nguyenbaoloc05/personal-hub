@@ -58,7 +58,7 @@ export function KeyboardShortcutsDialog({ open, onOpenChange }: KeyboardShortcut
             Phím tắt &amp; Cú pháp nhanh
           </DialogTitle>
           <DialogDescription>
-            Thao tác không cần rời tay khỏi bàn phím trên Engineer Command Center.
+            Thao tác nhanh không cần rời tay khỏi bàn phím trên Orbit.
           </DialogDescription>
         </DialogHeader>
 

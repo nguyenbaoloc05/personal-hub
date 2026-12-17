@@ -277,8 +277,8 @@ export function SettingsView({
       toast({
         title:
           importMode === 'replace'
-            ? 'Đã ghi đè dữ liệu lên Supabase'
-            : 'Đã gộp dữ liệu lên Supabase',
+            ? 'Đã ghi đè dữ liệu tài khoản'
+            : 'Đã gộp dữ liệu vào tài khoản',
         description: `${result.tasks} tasks, ${result.courses} môn học, ${result.sessions} phiên Pomodoro, ${result.timeBlocks} time-blocks, ${result.scratchpadNotes} ghi chú.`,
         variant: 'success',
       })
@@ -286,7 +286,7 @@ export function SettingsView({
     } catch (err) {
       toast({
         title: 'Nhập dữ liệu thất bại',
-        description: err instanceof Error ? err.message : 'Có lỗi xảy ra khi ghi lên Supabase.',
+        description: err instanceof Error ? err.message : 'Có lỗi xảy ra khi lưu dữ liệu.',
         variant: 'error',
       })
     } finally {
@@ -299,15 +299,15 @@ export function SettingsView({
     try {
       const res = await importLocalDexieData()
       toast({
-        title: 'Đã đồng bộ dữ liệu cục bộ lên Supabase',
-        description: `Đã đẩy ${res.tasks} tasks, ${res.courses} môn học, ${res.sessions} phiên, ${res.timeBlocks} time-blocks, ${res.scratchpadNotes} ghi chú và ${res.aiTools} công cụ AI.`,
+        title: 'Đã đồng bộ dữ liệu cũ vào tài khoản',
+        description: `Đã chuyển ${res.tasks} tasks, ${res.courses} môn học, ${res.sessions} phiên, ${res.timeBlocks} time-blocks, ${res.scratchpadNotes} ghi chú và ${res.aiTools} công cụ AI.`,
         variant: 'success',
       })
       setImportLocalConfirmOpen(false)
     } catch (err) {
       toast({
-        title: 'Import Local Data thất bại',
-        description: err instanceof Error ? err.message : 'Vui lòng kiểm tra schema Supabase.',
+        title: 'Nhập dữ liệu cũ thất bại',
+        description: err instanceof Error ? err.message : 'Vui lòng thử lại sau.',
         variant: 'error',
       })
     } finally {
@@ -327,7 +327,7 @@ export function SettingsView({
     } catch (err) {
       toast({
         title: 'Nạp dữ liệu mẫu thất bại',
-        description: err instanceof Error ? err.message : 'Kiểm tra kết nối Supabase.',
+        description: err instanceof Error ? err.message : 'Kiểm tra kết nối mạng và thử lại.',
         variant: 'error',
       })
     } finally {
@@ -341,7 +341,7 @@ export function SettingsView({
       await clearAllData()
       toast({
         title: 'Đã xóa toàn bộ dữ liệu tài khoản',
-        description: 'Tất cả bản ghi của tài khoản hiện tại trên Supabase đã được làm sạch.',
+        description: 'Tất cả bản ghi của tài khoản hiện tại đã được làm sạch.',
       })
       setClearDialogOpen(false)
     } catch (err) {
@@ -363,7 +363,7 @@ export function SettingsView({
             Cài đặt, Tài khoản &amp; Dữ liệu
           </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Quản lý tài khoản Supabase, giao diện, mục tiêu streak và di trú dữ liệu từ trình duyệt.
+            Quản lý tài khoản, giao diện, mục tiêu tập trung và sao lưu dữ liệu cá nhân.
           </p>
         </div>
         <Button
@@ -384,18 +384,18 @@ export function SettingsView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <User className="size-4 text-muted-foreground" />
-              <CardTitle>Tài khoản (Account Settings)</CardTitle>
+              <CardTitle>Tài khoản</CardTitle>
             </div>
             <Badge
               variant="outline"
               className="gap-1.5 border-emerald-500/35 bg-emerald-500/10 font-mono text-[11px] text-emerald-600 dark:text-emerald-400"
             >
               <ShieldCheck className="size-3" />
-              RLS ACTIVE • @{username ?? 'user'}
+              Riêng tư • @{username ?? 'user'}
             </Badge>
           </div>
           <CardDescription>
-            Dữ liệu được cô lập hoàn toàn theo tài khoản của bạn trên Supabase PostgreSQL.
+            Dữ liệu cá nhân của bạn được bảo mật và đồng bộ tự động giữa các thiết bị.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -409,7 +409,7 @@ export function SettingsView({
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {avatarUrl
-                    ? 'Đang sử dụng avatar tùy chỉnh (đồng bộ Supabase)'
+                    ? 'Đang sử dụng ảnh đại diện tùy chỉnh'
                     : 'Đang dùng avatar mặc định theo chữ cái đầu'}
                 </p>
               </div>
@@ -631,10 +631,10 @@ export function SettingsView({
       {/* Appearance, Layout Mode, Audio & Daily Goal */}
       <Card>
         <CardHeader>
-          <CardTitle>Giao diện, Bố cục &amp; Telemetry</CardTitle>
+          <CardTitle>Giao diện, Bố cục &amp; Mục tiêu</CardTitle>
           <CardDescription>
             Tùy chỉnh Theme và chế độ hiển thị riêng cho tài khoản @{username ?? 'user'}, tự động
-            đồng bộ lên Supabase.
+            đồng bộ giữa các thiết bị.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
@@ -797,7 +797,7 @@ export function SettingsView({
       {/* Data Management: Import Local Data / Export / Import JSON / Seed / Clear */}
       <Card>
         <CardHeader>
-          <CardTitle>Quản lý Dữ liệu (Supabase Cloud)</CardTitle>
+          <CardTitle>Sao lưu &amp; Dữ liệu</CardTitle>
           <CardDescription>
             Hiện có <strong className="text-foreground font-mono tabular-nums">{taskCount}</strong>{' '}
             tasks, <strong className="text-foreground font-mono tabular-nums">{courseCount}</strong>{' '}
@@ -818,12 +818,12 @@ export function SettingsView({
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
                 <HardDriveUpload className="size-4 text-primary" />
-                <p className="text-sm font-medium">Import Local Data (từ IndexedDB cũ)</p>
+                <p className="text-sm font-medium">Nhập dữ liệu cũ từ trình duyệt này</p>
               </div>
               <p className="text-xs text-muted-foreground">
                 {localSummary && localSummary.total > 0
-                  ? `Phát hiện ${localSummary.tasks} tasks, ${localSummary.courses} môn học, ${localSummary.sessions} phiên Pomodoro, ${localSummary.timeBlocks} time-blocks, ${localSummary.scratchpadNotes} ghi chú trong IndexedDB của trình duyệt này.`
-                  : 'Đẩy dữ liệu trước đây lưu cục bộ trong IndexedDB (Dexie) lên tài khoản Supabase hiện tại.'}
+                  ? `Phát hiện ${localSummary.tasks} tasks, ${localSummary.courses} môn học, ${localSummary.sessions} phiên Pomodoro, ${localSummary.timeBlocks} time-blocks, ${localSummary.scratchpadNotes} ghi chú được lưu trước đây trên trình duyệt này.`
+                  : 'Chuyển dữ liệu từng lưu ngoại tuyến trên trình duyệt này vào tài khoản hiện tại.'}
               </p>
             </div>
             <Button
@@ -836,7 +836,7 @@ export function SettingsView({
               className="gap-1.5 self-start shrink-0 sm:self-auto"
             >
               <HardDriveUpload className="size-3.5" />
-              Import Local Data
+              Nhập dữ liệu cũ
             </Button>
           </div>
 
@@ -866,7 +866,7 @@ export function SettingsView({
               <div>
                 <div className="text-sm font-medium">Import JSON</div>
                 <div className="text-xs font-normal text-muted-foreground">
-                  Khôi phục lên Supabase (Gộp hoặc Ghi đè)
+                  Khôi phục từ file sao lưu (Gộp hoặc Ghi đè)
                 </div>
               </div>
             </Button>
@@ -908,7 +908,7 @@ export function SettingsView({
               <p className="text-sm font-medium text-destructive">Xóa toàn bộ dữ liệu tài khoản</p>
               <p className="text-xs text-muted-foreground">
                 Xóa sạch tasks, môn học, time-blocks, scratchpad và lịch sử Pomodoro của tài khoản
-                hiện tại trên Supabase.
+                hiện tại.
               </p>
             </div>
             <Button
@@ -961,11 +961,11 @@ export function SettingsView({
       <AlertDialog open={importLocalConfirmOpen} onOpenChange={setImportLocalConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Import Local Data lên tài khoản @{username}?</AlertDialogTitle>
+            <AlertDialogTitle>Nhập dữ liệu cũ vào tài khoản @{username}?</AlertDialogTitle>
             <AlertDialogDescription>
               Hệ thống sẽ đọc toàn bộ tasks, môn học, lịch sử Pomodoro, time-blocks, ghi chú
-              Scratchpad và công cụ AI từ IndexedDB (Dexie) cục bộ trên trình duyệt này và gộp lên
-              Supabase. Dữ liệu hiện có trên tài khoản không bị xóa.
+              Scratchpad và công cụ AI được lưu trước đây trên trình duyệt này và gộp vào tài khoản
+              của bạn. Dữ liệu hiện có sẽ không bị xóa.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

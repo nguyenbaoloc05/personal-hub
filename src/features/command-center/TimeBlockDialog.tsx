@@ -252,8 +252,8 @@ export function TimeBlockDialog({
             Lịch Time-blocks hôm nay
           </DialogTitle>
           <DialogDescription>
-            Thêm hoặc chỉnh sửa các khung giờ trong ngày. Now &amp; Next HUD tự động cập nhật theo
-            giờ hệ thống và đồng bộ lên Supabase.
+            Thêm hoặc chỉnh sửa các khung giờ trong ngày. Khối nhịp làm việc tự động cập nhật theo
+            giờ hệ thống.
           </DialogDescription>
         </DialogHeader>
 

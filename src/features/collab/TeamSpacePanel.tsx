@@ -513,7 +513,7 @@ export function TeamSpacePanel() {
                         setLookupResult(null)
                         setLookupNotFound(false)
                       }}
-                      placeholder="Tìm đúng username để mời (vd: engineer_01)..."
+                      placeholder="Nhập username để mời (vd: ten_cua_ban)..."
                       className="h-8 pl-8 font-mono text-xs"
                     />
                   </div>
