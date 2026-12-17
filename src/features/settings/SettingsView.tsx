@@ -12,7 +12,9 @@ import {
   LayoutGrid,
   LogOut,
   Palette,
+  Pencil,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Trash2,
   Upload,
@@ -50,6 +52,7 @@ import { useData } from '@/store/DataContext'
 import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 import { parseAndValidateBackup, type ParsedBackup } from '@/db/backup'
+import { getDefaultHubName, MAX_HUB_NAME_LENGTH } from '@/lib/hubName'
 import { readLocalDexieSummary, type LocalDexieSummary } from '@/lib/supabaseRepository'
 import { playChime, unlockAudio } from '@/lib/sound'
 
@@ -70,9 +73,14 @@ export function SettingsView({
   scratchpadCount,
   aiToolCount,
 }: SettingsViewProps) {
-  const { username, avatarUrl, updatePassword, signOut } = useAuth()
+  const { username, avatarUrl, hubName, displayHubName, updateHubName, updatePassword, signOut } =
+    useAuth()
   const { theme } = useTheme()
   const [avatarDialogOpen, setAvatarDialogOpen] = React.useState(false)
+  const defaultHubName = React.useMemo(() => getDefaultHubName(username), [username])
+  const [hubNameInput, setHubNameInput] = React.useState(hubName ?? '')
+  const [hubNameSaving, setHubNameSaving] = React.useState(false)
+  const [hubNameError, setHubNameError] = React.useState<string | null>(null)
   const {
     settings,
     patchSettings,
@@ -106,6 +114,51 @@ export function SettingsView({
   React.useEffect(() => {
     setGoalInput(String(settings.dailyFocusGoalMinutes))
   }, [settings.dailyFocusGoalMinutes])
+
+  React.useEffect(() => {
+    setHubNameInput(hubName ?? '')
+  }, [hubName])
+
+  const handleSaveHubName = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setHubNameError(null)
+    setHubNameSaving(true)
+    try {
+      const trimmed = hubNameInput.trim()
+      const nextValue = !trimmed || trimmed === defaultHubName ? null : trimmed
+      const res = await updateHubName(nextValue)
+      if (res.error) {
+        setHubNameError(res.error)
+      } else {
+        setHubNameInput(nextValue ?? '')
+        toast({
+          title: nextValue ? `Đã lưu tên Hub: "${nextValue}"` : `Đã đặt về mặc định (${defaultHubName})`,
+          variant: 'success',
+        })
+      }
+    } finally {
+      setHubNameSaving(false)
+    }
+  }
+
+  const handleResetHubName = async () => {
+    setHubNameError(null)
+    setHubNameSaving(true)
+    try {
+      const res = await updateHubName(null)
+      if (res.error) {
+        setHubNameError(res.error)
+      } else {
+        setHubNameInput('')
+        toast({
+          title: `Đã đặt lại tên Hub về mặc định (${defaultHubName})`,
+          variant: 'success',
+        })
+      }
+    } finally {
+      setHubNameSaving(false)
+    }
+  }
 
   React.useEffect(() => {
     void readLocalDexieSummary().then(setLocalSummary)
@@ -337,6 +390,67 @@ export function SettingsView({
               Đổi Avatar
             </Button>
           </div>
+
+          <Separator />
+
+          {/* Workspace Brand / Hub Name */}
+          <form onSubmit={(e) => void handleSaveHubName(e)} className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                <Pencil className="size-3.5 text-muted-foreground" />
+                <span>Tên không gian làm việc (Hub Name)</span>
+              </div>
+              <Badge
+                variant="secondary"
+                className="max-w-[220px] truncate font-mono text-[11px]"
+                title={displayHubName}
+              >
+                {displayHubName}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Hiển thị ở góc trên bên trái Sidebar và tiêu đề tab trình duyệt. Để trống để tự động
+              dùng <span className="font-mono text-foreground">{defaultHubName}</span>.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Input
+                id="settings-hub-name"
+                data-testid="settings-hub-name-input"
+                type="text"
+                value={hubNameInput}
+                onChange={(e) => setHubNameInput(e.target.value)}
+                maxLength={MAX_HUB_NAME_LENGTH}
+                placeholder={defaultHubName}
+                className="h-8 flex-1 text-xs"
+              />
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="secondary"
+                  disabled={hubNameSaving}
+                  data-testid="settings-save-hub-name-btn"
+                  className="h-8 text-xs"
+                >
+                  {hubNameSaving ? 'Đang lưu...' : 'Lưu tên Hub'}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={hubNameSaving || (!hubName && !hubNameInput.trim())}
+                  onClick={() => void handleResetHubName()}
+                  data-testid="settings-reset-hub-name-btn"
+                  title={`Đặt lại về ${defaultHubName}`}
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  <RotateCcw className="size-3" />
+                  Đặt lại mặc định
+                </Button>
+              </div>
+            </div>
+            {hubNameError && <p className="text-xs text-destructive">{hubNameError}</p>}
+          </form>
 
           <Separator />
 

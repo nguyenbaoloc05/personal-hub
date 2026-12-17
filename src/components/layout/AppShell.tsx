@@ -2,6 +2,7 @@ import * as React from 'react'
 import {
   Activity,
   CalendarDays,
+  Check,
   CheckSquare,
   Columns2,
   Cpu,
@@ -14,6 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pause,
+  Pencil,
   Play,
   Search,
   Settings,
@@ -22,6 +24,7 @@ import {
   Timer,
   Users,
   WifiOff,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTheme } from './ThemeProvider'
@@ -29,6 +32,7 @@ import { ThemePickerPopover } from './ThemePicker'
 import { UserAvatar } from '@/features/auth/UserAvatar'
 import type { LayoutMode, NavTab, ThemeMode } from '@/db/types'
 import { formatClock } from '@/lib/date'
+import { getDefaultHubName, MAX_HUB_NAME_LENGTH } from '@/lib/hubName'
 import { getQuickCaptureShortcutLabel } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 
@@ -87,8 +91,11 @@ interface AppShellProps {
   onOpenShortcuts: () => void
   onOpenAvatarPicker: () => void
   onSignOut: () => void
+  onUpdateHubName: (nextHubName: string | null) => Promise<{ error: string | null }>
   username: string | null
   avatarUrl: string | null
+  hubName: string | null
+  displayHubName: string
   todayCount: number
   inboxCount: number
   isOnline?: boolean
@@ -115,8 +122,11 @@ export function AppShell({
   onOpenShortcuts,
   onOpenAvatarPicker,
   onSignOut,
+  onUpdateHubName,
   username,
   avatarUrl,
+  hubName,
+  displayHubName,
   todayCount,
   inboxCount,
   isOnline = true,
@@ -126,7 +136,45 @@ export function AppShell({
 }: AppShellProps) {
   const { theme } = useTheme()
   const [collapsed, setCollapsed] = React.useState<boolean>(() => readInitialCollapsed())
+  const [editingHubName, setEditingHubName] = React.useState(false)
+  const [draftHubName, setDraftHubName] = React.useState('')
+  const [savingHubName, setSavingHubName] = React.useState(false)
+  const hubInputRef = React.useRef<HTMLInputElement>(null)
   const quickCaptureShortcut = React.useMemo(() => getQuickCaptureShortcutLabel(), [])
+  const defaultHubName = React.useMemo(() => getDefaultHubName(username), [username])
+
+  React.useEffect(() => {
+    if (editingHubName) {
+      hubInputRef.current?.focus()
+      hubInputRef.current?.select()
+    }
+  }, [editingHubName])
+
+  const startEditingHubName = () => {
+    setDraftHubName(hubName ?? displayHubName)
+    setEditingHubName(true)
+  }
+
+  const cancelEditingHubName = () => {
+    setEditingHubName(false)
+    setDraftHubName('')
+  }
+
+  const submitHubName = async (e?: React.FormEvent) => {
+    e?.preventDefault()
+    if (savingHubName) return
+    setSavingHubName(true)
+    try {
+      const trimmed = draftHubName.trim()
+      const nextValue = !trimmed || trimmed === defaultHubName ? null : trimmed
+      const res = await onUpdateHubName(nextValue)
+      if (!res.error) {
+        setEditingHubName(false)
+      }
+    } finally {
+      setSavingHubName(false)
+    }
+  }
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -166,45 +214,116 @@ export function AppShell({
         {/* Top Brand + Collapse Trigger */}
         <div
           className={cn(
-            'flex h-13 items-center border-b border-border/70',
-            collapsed ? 'justify-center px-2' : 'justify-between px-3.5',
+            'flex h-13 items-center border-b border-border/70 gap-1',
+            collapsed ? 'justify-center px-2' : 'justify-between px-3',
           )}
         >
-          {!collapsed && (
-            <button
-              type="button"
-              onClick={() => onTabChange('dashboard')}
-              className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
+          {!collapsed && editingHubName ? (
+            <form
+              onSubmit={(e) => void submitHubName(e)}
+              className="flex items-center gap-1 min-w-0 flex-1"
+              data-testid="sidebar-hub-name-form"
             >
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs transition-transform duration-150 group-hover:scale-[1.03]">
-                {layoutMode === 'clean' ? (
-                  <Sparkles className="size-3.5" />
-                ) : (
-                  <Terminal className="size-3.5" />
-                )}
-              </div>
-              <span className="font-heading truncate text-sm font-semibold tracking-tight">
-                Personal Hub
-              </span>
-            </button>
-          )}
+              <input
+                ref={hubInputRef}
+                type="text"
+                value={draftHubName}
+                onChange={(e) => setDraftHubName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    cancelEditingHubName()
+                  }
+                }}
+                maxLength={MAX_HUB_NAME_LENGTH}
+                disabled={savingHubName}
+                placeholder={defaultHubName}
+                aria-label="Tên không gian làm việc"
+                data-testid="sidebar-hub-name-input"
+                className="h-7 min-w-0 flex-1 rounded-md border border-ring/60 bg-background px-2 text-xs font-medium text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+              <Button
+                type="submit"
+                variant="ghost"
+                size="icon-sm"
+                disabled={savingHubName}
+                aria-label="Lưu tên Hub"
+                title="Lưu (Enter)"
+                data-testid="sidebar-hub-name-save-btn"
+                className="size-6 shrink-0 text-primary hover:bg-primary/10"
+              >
+                <Check className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={savingHubName}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={cancelEditingHubName}
+                aria-label="Hủy sửa tên Hub"
+                title="Hủy (Esc)"
+                data-testid="sidebar-hub-name-cancel-btn"
+                className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </Button>
+            </form>
+          ) : (
+            <>
+              {!collapsed && (
+                <div className="group/brand flex items-center gap-1 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => onTabChange('dashboard')}
+                    className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                    title={displayHubName}
+                  >
+                    <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs transition-transform duration-150 group-hover/brand:scale-[1.03]">
+                      {layoutMode === 'clean' ? (
+                        <Sparkles className="size-3.5" />
+                      ) : (
+                        <Terminal className="size-3.5" />
+                      )}
+                    </div>
+                    <span
+                      data-testid="sidebar-hub-name"
+                      className="font-heading truncate text-sm font-semibold tracking-tight"
+                    >
+                      {displayHubName}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={startEditingHubName}
+                    data-testid="sidebar-edit-hub-name-btn"
+                    aria-label="Đổi tên Hub"
+                    title="Đổi tên Hub"
+                    className="inline-flex h-6 w-0 shrink-0 items-center justify-center overflow-hidden rounded-md text-muted-foreground opacity-0 transition-all duration-150 hover:bg-accent hover:text-foreground group-hover/brand:w-6 group-hover/brand:opacity-100 focus-visible:w-6 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                  >
+                    <Pencil className="size-3 shrink-0" />
+                  </button>
+                </div>
+              )}
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={toggleCollapsed}
-            data-testid="sidebar-collapse-btn"
-            aria-label={collapsed ? 'Mở rộng sidebar' : 'Thu gọn sidebar'}
-            title={collapsed ? 'Mở rộng sidebar (220px)' : 'Thu gọn sidebar (64px)'}
-            className="size-7 text-muted-foreground hover:text-foreground shrink-0"
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="size-4" />
-            ) : (
-              <PanelLeftClose className="size-4" />
-            )}
-          </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={toggleCollapsed}
+                data-testid="sidebar-collapse-btn"
+                aria-label={collapsed ? 'Mở rộng sidebar' : 'Thu gọn sidebar'}
+                title={collapsed ? 'Mở rộng sidebar (220px)' : 'Thu gọn sidebar (64px)'}
+                className="size-7 text-muted-foreground hover:text-foreground shrink-0"
+              >
+                {collapsed ? (
+                  <PanelLeftOpen className="size-4" />
+                ) : (
+                  <PanelLeftClose className="size-4" />
+                )}
+              </Button>
+            </>
+          )}
         </div>
 
         {/* Quick Capture (Ctrl+K) */}
@@ -447,8 +566,14 @@ export function AppShell({
               <Terminal className="size-3.5" />
             )}
           </div>
-          <span className="truncate text-sm font-semibold tracking-tight">
-            {activeNavItem?.shortLabel ?? 'Hub'}
+          <span
+            data-testid="mobile-hub-name"
+            title={displayHubName}
+            className="font-heading truncate text-sm font-semibold tracking-tight"
+          >
+            {activeTab === 'dashboard'
+              ? displayHubName
+              : (activeNavItem?.shortLabel ?? displayHubName)}
           </span>
         </button>
 
@@ -514,7 +639,7 @@ export function AppShell({
         {/* Minimal Linear-Style Desktop Top Header (single source of truth for Layout, Theme & Profile) */}
         <header className="hidden md:flex sticky top-0 z-20 h-13 items-center justify-between gap-4 border-b border-slate-200/60 dark:border-white/[0.05] bg-background/75 px-6 lg:px-8 backdrop-blur-md">
           <h2 className="font-heading truncate text-sm font-semibold tracking-tight text-foreground">
-            {activeNavItem?.label ?? 'Personal Hub'}
+            {activeNavItem?.label ?? displayHubName}
           </h2>
 
           <div className="flex items-center gap-2 shrink-0">

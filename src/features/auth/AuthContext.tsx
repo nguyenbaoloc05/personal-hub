@@ -1,6 +1,7 @@
 import * as React from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase'
+import { resolveHubDisplayName, sanitizeHubNameInput } from '@/lib/hubName'
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,32}$/
 
@@ -38,12 +39,15 @@ interface AuthContextValue {
   session: Session | null
   username: string | null
   avatarUrl: string | null
+  hubName: string | null
+  displayHubName: string
   loading: boolean
   configured: boolean
   signIn: (username: string, password: string) => Promise<{ error: string | null }>
   signUp: (username: string, password: string) => Promise<{ error: string | null }>
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>
   updateAvatarUrl: (nextUrl: string | null) => Promise<{ error: string | null }>
+  updateHubName: (nextHubName: string | null) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
 }
 
@@ -54,12 +58,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<User | null>(null)
   const [username, setUsername] = React.useState<string | null>(null)
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null)
+  const [hubName, setHubName] = React.useState<string | null>(null)
   const [loading, setLoading] = React.useState<boolean>(isSupabaseConfigured)
 
   const resolveProfile = React.useCallback(async (u: User | null) => {
     if (!u) {
       setUsername(null)
       setAvatarUrl(null)
+      setHubName(null)
       return
     }
     const fallback =
@@ -72,28 +78,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('username, avatar_url')
+        .select('username, avatar_url, hub_name')
         .eq('id', u.id)
         .maybeSingle()
 
       if (error) {
-        // Backward compatibility if avatar_url column hasn't been migrated yet
+        // Backward compatibility if hub_name or avatar_url column hasn't been migrated yet
         const { data: fallbackRow } = await supabase
           .from('profiles')
-          .select('username')
+          .select('username, avatar_url')
           .eq('id', u.id)
           .maybeSingle()
         if (fallbackRow?.username) {
           setUsername(fallbackRow.username)
+          setAvatarUrl(
+            typeof fallbackRow.avatar_url === 'string' && fallbackRow.avatar_url
+              ? fallbackRow.avatar_url
+              : null,
+          )
+        } else {
+          const { data: minimalRow } = await supabase
+            .from('profiles')
+            .select('username')
+            .eq('id', u.id)
+            .maybeSingle()
+          if (minimalRow?.username) {
+            setUsername(minimalRow.username)
+          }
         }
+        setHubName(null)
         return
       }
 
       if (data?.username) {
         setUsername(data.username)
         setAvatarUrl(typeof data.avatar_url === 'string' && data.avatar_url ? data.avatar_url : null)
+        setHubName(sanitizeHubNameInput(data.hub_name))
       } else {
         setAvatarUrl(null)
+        setHubName(null)
         const sanitized = normalizeUsername(fallback).replace(/[^a-z0-9_]/g, '_')
         if (sanitized.length >= 3) {
           await supabase
@@ -274,13 +297,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user, username],
   )
 
+  const updateHubName = React.useCallback(
+    async (nextHubName: string | null) => {
+      if (!user) return { error: 'Chưa đăng nhập.' }
+      const cleaned = sanitizeHubNameInput(nextHubName)
+      const previous = hubName
+      const safeUsername =
+        username ||
+        (typeof user.user_metadata?.username === 'string' && user.user_metadata.username) ||
+        user.email?.split('@')[0] ||
+        'engineer'
+
+      setHubName(cleaned)
+
+      const { error } = await supabase.from('profiles').upsert(
+        {
+          id: user.id,
+          username: normalizeUsername(safeUsername),
+          hub_name: cleaned,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'id' },
+      )
+
+      if (error) {
+        setHubName(previous)
+        return { error: error.message }
+      }
+
+      return { error: null }
+    },
+    [user, username, hubName],
+  )
+
   const signOut = React.useCallback(async () => {
     await supabase.auth.signOut()
     setSession(null)
     setUser(null)
     setUsername(null)
     setAvatarUrl(null)
+    setHubName(null)
   }, [])
+
+  const displayHubName = React.useMemo(
+    () => resolveHubDisplayName(hubName, username),
+    [hubName, username],
+  )
 
   const value = React.useMemo<AuthContextValue>(
     () => ({
@@ -288,12 +350,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       session,
       username,
       avatarUrl,
+      hubName,
+      displayHubName,
       loading,
       configured: isSupabaseConfigured,
       signIn,
       signUp,
       updatePassword,
       updateAvatarUrl,
+      updateHubName,
       signOut,
     }),
     [
@@ -301,11 +366,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       session,
       username,
       avatarUrl,
+      hubName,
+      displayHubName,
       loading,
       signIn,
       signUp,
       updatePassword,
       updateAvatarUrl,
+      updateHubName,
       signOut,
     ],
   )

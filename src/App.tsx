@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthContext'
 import { AuthView } from '@/features/auth/AuthView'
 import { AvatarPickerDialog } from '@/features/auth/AvatarPickerDialog'
+import { useToast } from '@/components/ui/toast'
 import { useData } from '@/store/DataContext'
 import { getTodayKey } from '@/lib/date'
 import { sendDesktopNotification } from '@/lib/sound'
@@ -75,7 +76,8 @@ function readInitialTabFromUrl(): NavTab {
 }
 
 function AuthenticatedWorkspace() {
-  const { username, avatarUrl, signOut } = useAuth()
+  const { username, avatarUrl, hubName, displayHubName, updateHubName, signOut } = useAuth()
+  const { toast } = useToast()
   const {
     tasks,
     courses,
@@ -251,6 +253,23 @@ function AuthenticatedWorkspace() {
     void patchSettings({ theme: nextTheme })
   }
 
+  const handleUpdateHubName = async (nextHubName: string | null) => {
+    const res = await updateHubName(nextHubName)
+    if (res.error) {
+      toast({
+        title: 'Không thể cập nhật tên Hub',
+        description: res.error,
+        variant: 'error',
+      })
+    } else {
+      toast({
+        title: nextHubName ? `Đã đổi tên Hub thành "${nextHubName}"` : 'Đã đặt lại tên Hub mặc định',
+        variant: 'success',
+      })
+    }
+    return res
+  }
+
   const miniTimer: MiniTimerInfo | undefined =
     pomodoro.state.status !== 'idle'
       ? {
@@ -277,8 +296,11 @@ function AuthenticatedWorkspace() {
       onOpenShortcuts={() => setShortcutsOpen(true)}
       onOpenAvatarPicker={() => setAvatarPickerOpen(true)}
       onSignOut={() => void signOut()}
+      onUpdateHubName={handleUpdateHubName}
       username={username}
       avatarUrl={avatarUrl}
+      hubName={hubName}
+      displayHubName={displayHubName}
       todayCount={todayCount}
       inboxCount={inboxCount}
       isOnline={isOnline}

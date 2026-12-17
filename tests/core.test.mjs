@@ -59,6 +59,13 @@ const {
 const { computeWeeklyWrapped } = await import('@/features/analytics/weeklyWrappedUtils')
 const { getQuickCaptureShortcutLabel } = await import('@/lib/platform')
 const {
+  formatHubDocumentTitle,
+  getDefaultHubName,
+  MAX_HUB_NAME_LENGTH,
+  resolveHubDisplayName,
+  sanitizeHubNameInput,
+} = await import('@/lib/hubName')
+const {
   base64UrlToBytes,
   bytesToBase64Url,
   createVapidAuthHeader,
@@ -765,4 +772,41 @@ test('computeWeeklyWrapped calculates weekly hours, delta %, peak window, top co
   assert.equal(getQuickCaptureShortcutLabel({ platform: 'MacIntel' }), '⌘K')
   assert.equal(getQuickCaptureShortcutLabel({ platform: 'Win32' }), 'Ctrl+K')
   assert.equal(getQuickCaptureShortcutLabel({ platform: 'Linux x86_64' }), 'Ctrl+K')
+})
+
+test('hubName helpers resolve custom/default Hub Name and live Pomodoro document titles', () => {
+  assert.equal(getDefaultHubName('engineer_01'), "engineer_01's HUB")
+  assert.equal(getDefaultHubName(null), 'Personal Hub')
+  assert.equal(getDefaultHubName('   '), 'Personal Hub')
+
+  assert.equal(resolveHubDisplayName("Lộc's HUB", 'engineer_01'), "Lộc's HUB")
+  assert.equal(resolveHubDisplayName('   ', 'engineer_01'), "engineer_01's HUB")
+  assert.equal(resolveHubDisplayName(null, 'engineer_01'), "engineer_01's HUB")
+  assert.equal(resolveHubDisplayName(null, null), 'Personal Hub')
+
+  const longInput = 'A'.repeat(MAX_HUB_NAME_LENGTH + 20)
+  assert.equal(sanitizeHubNameInput(longInput)?.length, MAX_HUB_NAME_LENGTH)
+  assert.equal(sanitizeHubNameInput('  My   Space\nHub  '), 'My Space Hub')
+
+  assert.equal(formatHubDocumentTitle("Lộc's HUB"), "Lộc's HUB")
+  assert.equal(
+    formatHubDocumentTitle("Lộc's HUB", { status: 'idle', phase: 'focus', clock: '25:00' }),
+    "Lộc's HUB",
+  )
+  assert.equal(
+    formatHubDocumentTitle("Lộc's HUB", { status: 'running', phase: 'focus', clock: '24:59' }),
+    "24:59 • Focus — Lộc's HUB",
+  )
+  assert.equal(
+    formatHubDocumentTitle("engineer_01's HUB", {
+      status: 'running',
+      phase: 'break',
+      clock: '04:30',
+    }),
+    "04:30 • Break — engineer_01's HUB",
+  )
+  assert.equal(
+    formatHubDocumentTitle("Lộc's HUB", { status: 'paused', phase: 'focus', clock: '18:10' }),
+    "Paused 18:10 • Focus — Lộc's HUB",
+  )
 })

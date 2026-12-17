@@ -18,6 +18,7 @@ create table if not exists public.profiles (
     and username ~ '^[a-z0-9_]+$'
   ),
   avatar_url text,
+  hub_name text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -429,11 +430,14 @@ alter table public.user_settings
   check (layout_mode in ('clean', 'command-center'));
 
 -- ============================================================================
--- Migration: Custom Avatar URL per user profile
+-- Migration: Custom Avatar URL & Hub Name per user profile
 -- ============================================================================
 
 alter table public.profiles
   add column if not exists avatar_url text;
+
+alter table public.profiles
+  add column if not exists hub_name text;
 
 -- ============================================================================
 -- Migration: Upgrade Theme System to 6 Multi-Accent Themes

@@ -6,8 +6,10 @@ import type {
   Task,
 } from '@/db/types'
 import { useData } from '@/store/DataContext'
+import { useAuth } from '@/features/auth/AuthContext'
 import { useToast } from '@/components/ui/toast'
 import { formatClock, getTodayKey } from '@/lib/date'
+import { formatHubDocumentTitle } from '@/lib/hubName'
 import { playChime, sendDesktopNotification, unlockAudio } from '@/lib/sound'
 import { createId } from '@/lib/utils'
 
@@ -45,6 +47,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
     saveActivePomodoro,
     recordFocusPomodoroSession,
   } = useData()
+  const { displayHubName } = useAuth()
   const { toast } = useToast()
 
   const selectedTask = React.useMemo(
@@ -78,15 +81,12 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
   }, [state.plannedDurationMs, displayRemainingMs])
 
   React.useEffect(() => {
-    const phaseLabel = state.phase === 'focus' ? 'Focus' : 'Break'
-    if (state.status === 'running') {
-      document.title = `${formatClock(displayRemainingMs)} • ${phaseLabel} — Personal Hub`
-    } else if (state.status === 'paused') {
-      document.title = `Paused ${formatClock(displayRemainingMs)} • ${phaseLabel} — Personal Hub`
-    } else {
-      document.title = 'Personal Hub'
-    }
-  }, [state.status, state.phase, displayRemainingMs])
+    document.title = formatHubDocumentTitle(displayHubName, {
+      status: state.status,
+      phase: state.phase,
+      clock: formatClock(displayRemainingMs),
+    })
+  }, [state.status, state.phase, displayRemainingMs, displayHubName])
 
   const completePhase = React.useCallback(
     async (early: boolean) => {
