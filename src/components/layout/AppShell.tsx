@@ -49,20 +49,20 @@ export interface NavItemDef {
 }
 
 export const COMMAND_CENTER_TABS: NavItemDef[] = [
-  { id: 'dashboard', label: 'Command Center', shortLabel: 'HUD', icon: Terminal, shortcut: '1' },
+  { id: 'dashboard', label: 'Tổng quan', shortLabel: 'Tổng quan', icon: Terminal, shortcut: '1' },
   { id: 'todo', label: 'Nhiệm vụ', shortLabel: 'Tasks', icon: CheckSquare, shortcut: '2' },
   { id: 'pomodoro', label: 'Pomodoro', shortLabel: 'Focus', icon: Timer, shortcut: '3' },
-  { id: 'study', label: 'Study Tracker', shortLabel: 'Study', icon: GraduationCap, shortcut: '4' },
+  { id: 'study', label: 'Học tập', shortLabel: 'Study', icon: GraduationCap, shortcut: '4' },
   { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '5' },
   { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '6' },
 ]
 
 export const CLEAN_MODE_TABS: NavItemDef[] = [
-  { id: 'dashboard', label: 'Clean Focus', shortLabel: 'Focus', icon: Sparkles, shortcut: '1' },
-  { id: 'study', label: 'Study Tracker', shortLabel: 'Study', icon: GraduationCap, shortcut: '2' },
-  { id: 'telemetry', label: 'Telemetry', shortLabel: 'Streak', icon: Activity, shortcut: '3' },
+  { id: 'dashboard', label: 'Tập trung', shortLabel: 'Focus', icon: Sparkles, shortcut: '1' },
+  { id: 'study', label: 'Học tập', shortLabel: 'Study', icon: GraduationCap, shortcut: '2' },
+  { id: 'telemetry', label: 'Thống kê', shortLabel: 'Streak', icon: Activity, shortcut: '3' },
   { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '4' },
-  { id: 'scratchpad', label: 'Scratchpad', shortLabel: 'Notes', icon: FileCode2, shortcut: '5' },
+  { id: 'scratchpad', label: 'Ghi chú nhanh', shortLabel: 'Notes', icon: FileCode2, shortcut: '5' },
   { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '6' },
 ]
 
@@ -168,21 +168,16 @@ export function AppShell({
               onClick={() => onTabChange('dashboard')}
               className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
             >
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+              <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs transition-transform duration-150 group-hover:scale-[1.03]">
                 {layoutMode === 'clean' ? (
                   <Sparkles className="size-3.5" />
                 ) : (
                   <Terminal className="size-3.5" />
                 )}
               </div>
-              <div className="min-w-0 leading-tight">
-                <div className="font-heading truncate text-sm font-semibold tracking-tight">
-                  Personal Hub
-                </div>
-                <div className="truncate font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                  {layoutMode === 'clean' ? 'Clean' : 'Command'}
-                </div>
-              </div>
+              <span className="font-heading truncate text-sm font-semibold tracking-tight">
+                Personal Hub
+              </span>
             </button>
           )}
 
@@ -379,156 +374,50 @@ export function AppShell({
           </div>
         )}
 
-        {/* Sidebar Layout & Theme Controls */}
+        {/* Minimal Sidebar Footer: Sync Status & Keyboard Shortcuts only (no duplicate controls) */}
         <div
           className={cn(
-            'border-t border-border/70',
-            collapsed ? 'flex flex-col items-center gap-1.5 p-2' : 'space-y-2 p-2.5',
+            'border-t border-slate-200/60 dark:border-white/[0.05] px-2.5 py-2.5 flex items-center',
+            collapsed ? 'justify-center' : 'justify-between gap-2',
           )}
         >
-          {collapsed ? (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() =>
-                  onLayoutModeChange(layoutMode === 'clean' ? 'command-center' : 'clean')
-                }
-                title={
-                  layoutMode === 'clean'
-                    ? 'Đang ở Clean Mode (bấm sang Command Center)'
-                    : 'Đang ở Command Center (bấm sang Clean Mode)'
-                }
-                aria-label="Đổi chế độ bố cục"
-                className="size-8"
-              >
-                {layoutMode === 'clean' ? (
-                  <Columns2 className="size-4 text-primary" />
-                ) : (
-                  <LayoutGrid className="size-4 text-primary" />
-                )}
-              </Button>
-              <ThemePickerPopover
-                value={theme}
-                onSelect={onSelectTheme}
-                align="sidebar-up"
-                variant="sidebar-collapsed"
-                testId="sidebar-collapsed-theme-picker"
-              />
-            </>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 rounded-lg bg-background/55 border border-border/60 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => onLayoutModeChange('clean')}
-                  className={cn(
-                    'rounded-md py-1 text-[11px] font-medium transition-all cursor-pointer',
-                    layoutMode === 'clean'
-                      ? 'bg-card text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  Clean
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onLayoutModeChange('command-center')}
-                  className={cn(
-                    'rounded-md py-1 text-[11px] font-medium transition-all cursor-pointer',
-                    layoutMode === 'command-center'
-                      ? 'bg-card text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  Command
-                </button>
-              </div>
-
-              <ThemePickerPopover
-                value={theme}
-                onSelect={onSelectTheme}
-                align="sidebar-up"
-                variant="sidebar"
-                testId="sidebar-theme-picker"
-              />
-            </>
+          {!collapsed && (
+            <div className="flex items-center gap-1.5 min-w-0 font-mono text-[10px] text-muted-foreground/85 tabular-nums">
+              {!isOnline ? (
+                <span className="inline-flex items-center gap-1 text-amber-500">
+                  <WifiOff className="size-3" />
+                  Ngoại tuyến
+                </span>
+              ) : (
+                <>
+                  <span
+                    className={cn(
+                      'size-1.5 rounded-full shrink-0',
+                      isSyncing ? 'bg-[var(--accent-secondary)] animate-pulse' : 'bg-primary',
+                    )}
+                  />
+                  <span className="truncate">
+                    {isSyncing
+                      ? 'Đang đồng bộ...'
+                      : inboxCount > 0
+                        ? `Inbox · ${inboxCount}`
+                        : 'Đã đồng bộ'}
+                  </span>
+                </>
+              )}
+            </div>
           )}
-        </div>
 
-        {/* Sidebar Footer: Avatar + Username + Sign Out */}
-        <div
-          className={cn(
-            'border-t border-border/70 p-2.5 flex items-center',
-            collapsed ? 'flex-col gap-1.5 justify-center' : 'justify-between gap-2',
-          )}
-        >
-          <button
-            type="button"
-            onClick={onOpenAvatarPicker}
-            className={cn(
-              'flex items-center min-w-0 text-left cursor-pointer group',
-              !collapsed && 'gap-2.5',
-            )}
-            title={`@${username ?? 'user'} — bấm để đổi Avatar`}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onOpenShortcuts}
+            aria-label="Phím tắt nhanh (?)"
+            title="Phím tắt nhanh (?)"
+            className="size-7 text-muted-foreground hover:text-foreground shrink-0"
           >
-            <UserAvatar username={username} avatarUrl={avatarUrl} size="sm" />
-            {!collapsed && (
-              <div className="min-w-0">
-                <div className="truncate font-mono text-xs font-medium text-foreground group-hover:text-primary transition-colors">
-                  @{username ?? 'user'}
-                </div>
-                <div className="flex items-center gap-1.5 truncate font-mono text-[10px] text-muted-foreground tabular-nums">
-                  {!isOnline ? (
-                    <span className="inline-flex items-center gap-1 text-amber-500">
-                      <WifiOff className="size-2.5" />
-                      Offline
-                    </span>
-                  ) : (
-                    <>
-                      <span
-                        className={cn(
-                          'size-1.5 rounded-full shrink-0',
-                          isSyncing ? 'bg-[var(--accent-secondary)] animate-pulse' : 'bg-primary',
-                        )}
-                      />
-                      <span>
-                        {isSyncing
-                          ? 'Đang đồng bộ...'
-                          : inboxCount > 0
-                            ? `Inbox: ${inboxCount}`
-                            : 'Cloud Sync'}
-                      </span>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-          </button>
-
-          <div className={cn('flex items-center shrink-0', collapsed ? 'flex-col gap-1' : 'gap-0.5')}>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onOpenShortcuts}
-              aria-label="Phím tắt nhanh (?)"
-              title="Phím tắt nhanh (?)"
-              className="size-7 text-muted-foreground hover:text-foreground shrink-0"
-            >
-              <Keyboard className="size-3.5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={onSignOut}
-              aria-label="Đăng xuất"
-              title="Đăng xuất"
-              className="size-7 text-muted-foreground hover:text-destructive shrink-0"
-            >
-              <LogOut className="size-3.5" />
-            </Button>
-          </div>
+            <Keyboard className="size-3.5" />
+          </Button>
         </div>
       </aside>
 
@@ -610,18 +499,13 @@ export function AppShell({
           collapsed ? 'md:pl-[64px]' : 'md:pl-[220px]',
         )}
       >
-        {/* Minimal Linear-Style Desktop Top Header */}
-        <header className="hidden md:flex sticky top-0 z-20 h-13 items-center justify-between gap-4 border-b border-border/70 bg-background/75 px-6 lg:px-8 backdrop-blur-md">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="font-heading truncate text-sm font-semibold tracking-tight">
-              {activeNavItem?.label ?? 'Personal Hub'}
-            </span>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground/80">
-              / {layoutMode === 'clean' ? 'Clean Mode' : 'Command Center'}
-            </span>
-          </div>
+        {/* Minimal Linear-Style Desktop Top Header (single source of truth for Layout, Theme & Profile) */}
+        <header className="hidden md:flex sticky top-0 z-20 h-13 items-center justify-between gap-4 border-b border-slate-200/60 dark:border-white/[0.05] bg-background/75 px-6 lg:px-8 backdrop-blur-md">
+          <h2 className="font-heading truncate text-sm font-semibold tracking-tight text-foreground">
+            {activeNavItem?.label ?? 'Personal Hub'}
+          </h2>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {/* Layout Mode Pill */}
             <div
               data-testid="layout-mode-switcher"
@@ -634,28 +518,28 @@ export function AppShell({
                 onClick={() => onLayoutModeChange('clean')}
                 data-testid="layout-btn-clean"
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer',
+                  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 cursor-pointer',
                   layoutMode === 'clean'
                     ? 'bg-card text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 <Columns2 className="size-3.5" />
-                Clean Mode
+                Clean
               </button>
               <button
                 type="button"
                 onClick={() => onLayoutModeChange('command-center')}
                 data-testid="layout-btn-command-center"
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer',
+                  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 cursor-pointer',
                   layoutMode === 'command-center'
                     ? 'bg-card text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 <LayoutGrid className="size-3.5" />
-                Command Center
+                Command
               </button>
             </div>
 
@@ -674,13 +558,24 @@ export function AppShell({
               onClick={onOpenAvatarPicker}
               data-testid="header-avatar-btn"
               title="Bấm để đổi Avatar"
-              className="inline-flex items-center gap-2 rounded-full border border-border bg-card/80 py-1 pl-1 pr-2.5 text-xs font-medium transition-colors hover:border-ring/60 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-card/80 py-1 pl-1 pr-2.5 text-xs font-medium transition-all duration-150 hover:border-foreground/20 dark:hover:border-white/20 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
             >
               <UserAvatar username={username} avatarUrl={avatarUrl} size="xs" />
               <span className="max-w-[110px] truncate font-mono text-[11px] text-foreground">
                 @{username ?? 'user'}
               </span>
             </button>
+
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onSignOut}
+              aria-label="Đăng xuất"
+              title="Đăng xuất"
+              className="size-8 text-muted-foreground hover:text-destructive shrink-0"
+            >
+              <LogOut className="size-3.5" />
+            </Button>
           </div>
         </header>
 

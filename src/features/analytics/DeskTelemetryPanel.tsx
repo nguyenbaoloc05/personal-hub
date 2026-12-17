@@ -74,10 +74,7 @@ export function DeskTelemetryPanel({
       <CardHeader className="pb-4 flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <div className="flex items-center gap-2 min-w-0">
           <Activity className="size-4 text-primary shrink-0" />
-          <CardTitle className="truncate">Laptop Desk Telemetry</CardTitle>
-          <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-wider text-muted-foreground/80">
-            12W
-          </span>
+          <CardTitle className="truncate">Nhịp tập trung (12 tuần)</CardTitle>
         </div>
 
         <Button
@@ -89,7 +86,7 @@ export function DeskTelemetryPanel({
           className="h-7 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
         >
           <Plus className="size-3.5" />
-          Manual Session
+          Ghi thêm phiên
         </Button>
       </CardHeader>
 
@@ -97,7 +94,7 @@ export function DeskTelemetryPanel({
         {/* Flat Telemetry Header: Streak + Today Progress (no nested bordered card) */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-12 items-center">
           {/* Streak Counter */}
-          <div className="flex items-center justify-between gap-3 sm:col-span-5 sm:border-r sm:border-border/70 sm:pr-5">
+          <div className="flex items-center justify-between gap-3 sm:col-span-5 sm:border-r sm:border-slate-200/60 dark:sm:border-white/[0.05] sm:pr-5">
             <div className="flex items-center gap-3">
               <div
                 className={cn(
@@ -170,7 +167,7 @@ export function DeskTelemetryPanel({
           </div>
         </div>
 
-        <Separator className="bg-border/70" />
+        <Separator className="bg-slate-200/60 dark:bg-white/[0.05]" />
 
         {/* 12-Week GitHub-Style Contribution Heatmap */}
         <div className="space-y-2.5">

@@ -100,19 +100,19 @@ export function CommandCenterView({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
         {/* Left Main Column */}
         <div className="space-y-5 lg:col-span-8 min-w-0">
-          {/* 2. Quick Launch Dock */}
+          {/* 2. Compact 4-Column Quick Launch Dock */}
           <QuickLaunchDock
             pomodoroStatus={pomodoro.state.status}
             pomodoroPhase={pomodoro.state.phase}
           />
 
-          {/* Compact Operational Control: Live Pomodoro Strip */}
+          {/* 3. Live Pomodoro Mini Strip (elevated above the fold) */}
           <Card>
-            <CardContent className="p-5 sm:px-6 flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <CardContent className="p-4 sm:px-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div
                   className={cn(
-                    'flex size-10 shrink-0 items-center justify-center rounded-xl',
+                    'flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors duration-150',
                     isFocusLocked
                       ? 'bg-primary/15 text-primary'
                       : pomodoro.state.phase === 'break'
@@ -130,20 +130,24 @@ export function CommandCenterView({
                     <Badge
                       variant="outline"
                       className={cn(
-                        'font-mono text-[10px] uppercase',
+                        'font-mono text-[10px]',
                         pomodoro.state.phase === 'focus'
                           ? 'border-primary/35 text-primary'
                           : 'border-[color-mix(in_srgb,var(--accent-secondary)_40%,transparent)] text-[var(--accent-secondary)]',
                       )}
                     >
-                      {pomodoro.state.phase === 'focus' ? 'Focus' : 'Break'} •{' '}
-                      {pomodoro.state.status}
+                      {pomodoro.state.phase === 'focus' ? 'Focus' : 'Nghỉ'} •{' '}
+                      {pomodoro.state.status === 'running'
+                        ? 'Đang chạy'
+                        : pomodoro.state.status === 'paused'
+                          ? 'Tạm dừng'
+                          : 'Sẵn sàng'}
                     </Badge>
                   </div>
                   <p className="mt-1 truncate text-xs text-muted-foreground">
                     {pomodoro.selectedTask
                       ? pomodoro.selectedTask.title
-                      : 'Chưa gắn task — chạy Focus sẽ tự khóa Break Zone'}
+                      : 'Chưa gắn nhiệm vụ — chạy Focus sẽ tự khóa vùng giải lao'}
                   </p>
                 </div>
               </div>
@@ -163,7 +167,7 @@ export function CommandCenterView({
                   ) : (
                     <>
                       <Play className="size-3.5" />
-                      {pomodoro.state.phase === 'focus' ? 'Chạy Focus' : 'Chạy Break'}
+                      {pomodoro.state.phase === 'focus' ? 'Bắt đầu Focus' : 'Bắt đầu nghỉ'}
                     </>
                   )}
                 </Button>
@@ -176,10 +180,10 @@ export function CommandCenterView({
                       pomodoro.state.phase === 'focus' ? 'break' : 'focus',
                     )
                   }
-                  className="h-8 font-mono text-[11px]"
+                  className="h-8 text-xs"
                   data-testid="hud-pomodoro-phase"
                 >
-                  {pomodoro.state.phase === 'focus' ? 'Sang Break' : 'Sang Focus'}
+                  {pomodoro.state.phase === 'focus' ? 'Sang nghỉ' : 'Sang Focus'}
                 </Button>
 
                 {pomodoro.state.status !== 'idle' && (
@@ -217,17 +221,14 @@ export function CommandCenterView({
             </CardContent>
           </Card>
 
-          {/* 3. Laptop Desk Telemetry */}
-          <DeskTelemetryPanel sessions={sessions} tasks={tasks} courses={courses} />
-
-          {/* 4. Priority Tasks (clean hairline-divided rows, no nested boxes) */}
+          {/* 4. Today's Priority Tasks (elevated right below Pomodoro — zero deep scroll) */}
           <Card>
             <CardHeader className="pb-3 flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="size-4 text-muted-foreground" />
-                <CardTitle>Ưu tiên hôm nay</CardTitle>
+                <CheckCircle2 className="size-4 text-primary" />
+                <CardTitle>Nhiệm vụ ưu tiên hôm nay</CardTitle>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -235,7 +236,7 @@ export function CommandCenterView({
                   className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
                 >
                   <Plus className="size-3.5" />
-                  Quick Capture
+                  Thêm nhanh
                 </Button>
                 <Button
                   size="sm"
@@ -243,7 +244,7 @@ export function CommandCenterView({
                   onClick={() => onNavigate('todo')}
                   className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  Mở To-do
+                  Tất cả
                   <ArrowUpRight className="size-3.5" />
                 </Button>
               </div>
@@ -251,11 +252,11 @@ export function CommandCenterView({
 
             <CardContent className="space-y-3">
               {todayPriorityTasks.length > 0 ? (
-                <div className="divide-y divide-border/60">
+                <div className="divide-y divide-slate-200/60 dark:divide-white/[0.05]">
                   {todayPriorityTasks.map((task) => (
                     <div
                       key={task.id}
-                      className="flex items-center justify-between gap-3 py-2.5 text-xs first:pt-1 last:pb-1"
+                      className="flex items-center justify-between gap-3 py-2.5 text-xs first:pt-1 last:pb-1 transition-colors duration-150"
                     >
                       <label className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
                         <Checkbox
@@ -287,7 +288,7 @@ export function CommandCenterView({
                           variant="ghost"
                           onClick={() => onStartPomodoroForTask(task)}
                           className="h-7 px-2 font-mono text-[11px] gap-1 text-muted-foreground hover:text-primary"
-                          title="Chạy Pomodoro cho task này"
+                          title="Chạy Pomodoro cho nhiệm vụ này"
                         >
                           <Timer className="size-3" />
                           Focus
@@ -306,18 +307,18 @@ export function CommandCenterView({
               )}
 
               {nearestDeadlineCourse && (
-                <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-3 text-xs">
+                <div className="flex items-center justify-between gap-2 border-t border-slate-200/60 dark:border-white/[0.05] pt-3 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
-                    <CalendarClock className="size-3.5 shrink-0 text-amber-500" />
+                    <CalendarClock className="size-3.5 shrink-0 text-[var(--accent-secondary)]" />
                     <span className="truncate text-muted-foreground">
-                      Deadline gần nhất:{' '}
+                      Hạn gần nhất:{' '}
                       <strong className="text-foreground">{nearestDeadlineCourse.name}</strong>
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => onNavigate('study')}
-                    className="shrink-0 font-mono text-[11px] font-medium text-amber-600 dark:text-amber-300 tabular-nums hover:underline cursor-pointer"
+                    className="shrink-0 font-mono text-[11px] font-medium text-[var(--accent-secondary)] tabular-nums hover:underline cursor-pointer"
                   >
                     {getCountdownInfo(nearestDeadlineCourse.deadline).label}
                   </button>
@@ -325,9 +326,12 @@ export function CommandCenterView({
               )}
             </CardContent>
           </Card>
+
+          {/* 5. Laptop Desk Telemetry (12-Week Heatmap & Streak) */}
+          <DeskTelemetryPanel sessions={sessions} tasks={tasks} courses={courses} />
         </div>
 
-        {/* Right Column: Quick Scratchpad */}
+        {/* Right Column: Seamless Quick Scratchpad */}
         <div className="lg:col-span-4 min-w-0">
           <QuickScratchpad notes={scratchpadNotes} />
         </div>

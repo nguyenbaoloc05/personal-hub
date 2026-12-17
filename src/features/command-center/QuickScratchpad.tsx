@@ -12,7 +12,6 @@ import {
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { EmptyState } from '@/components/ui/empty-state'
 import type { ScratchpadNote } from '@/db/types'
 import { useData } from '@/store/DataContext'
 import { getTodayKey } from '@/lib/date'
@@ -106,7 +105,7 @@ function ScratchpadNoteRow({
   return (
     <div
       className={cn(
-        'group py-3 transition-colors first:pt-2 last:pb-0',
+        'group py-3 transition-colors duration-150 first:pt-2.5 last:pb-0',
         note.pinned && 'bg-primary/[0.04] -mx-2 px-2 rounded-lg',
       )}
     >
@@ -122,11 +121,11 @@ function ScratchpadNoteRow({
         onChange={(e) => handleChange(e.target.value)}
         rows={Math.min(6, Math.max(2, content.split('\n').length))}
         placeholder="Nhập ghi chú, link hoặc đoạn code..."
-        className="w-full resize-none bg-transparent font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
+        className="w-full resize-none bg-transparent font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/65 focus:outline-none"
       />
 
       <div className="mt-1.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground/80 tabular-nums">
+        <div className="flex items-center gap-1.5 font-mono text-[10px] text-muted-foreground/75 tabular-nums">
           {note.pinned && (
             <span className="inline-flex items-center gap-0.5 font-semibold text-primary">
               <Pin className="size-2.5" />
@@ -141,12 +140,12 @@ function ScratchpadNoteRow({
           </span>
         </div>
 
-        <div className="flex items-center gap-0.5 opacity-85 transition-opacity group-hover:opacity-100">
+        <div className="flex items-center gap-0.5 opacity-75 transition-opacity duration-150 group-hover:opacity-100">
           <button
             type="button"
             onClick={() => onTogglePin(note.id)}
             className={cn(
-              'inline-flex size-6 items-center justify-center rounded-md transition-colors hover:bg-accent cursor-pointer',
+              'inline-flex size-6 items-center justify-center rounded-md transition-colors duration-150 hover:bg-accent cursor-pointer',
               note.pinned ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
             )}
             title={note.pinned ? 'Bỏ ghim ghi chú' : 'Ghim ghi chú lên đầu'}
@@ -159,8 +158,8 @@ function ScratchpadNoteRow({
             <button
               type="button"
               onClick={() => onConvertToTask(content)}
-              className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-primary cursor-pointer"
-              title="Chuyển ghi chú này thành Task hôm nay"
+              className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-primary cursor-pointer"
+              title="Chuyển ghi chú này thành nhiệm vụ hôm nay"
               aria-label="Chuyển ghi chú thành Task"
             >
               <CheckSquare className="size-3" />
@@ -172,7 +171,7 @@ function ScratchpadNoteRow({
               href={detectedUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
               title="Mở link"
               aria-label="Mở liên kết trong ghi chú"
             >
@@ -183,13 +182,13 @@ function ScratchpadNoteRow({
             type="button"
             onClick={() => void handleCopy()}
             disabled={!content.trim()}
-            className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40 cursor-pointer"
+            className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 font-mono text-[10px] text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground disabled:opacity-40 cursor-pointer"
             aria-label="Copy ghi chú"
           >
             {copied ? (
               <>
                 <Check className="size-3 text-primary" />
-                <span className="text-primary">Copied</span>
+                <span className="text-primary">Đã chép</span>
               </>
             ) : (
               <>
@@ -201,7 +200,7 @@ function ScratchpadNoteRow({
           <button
             type="button"
             onClick={() => onDelete(note.id)}
-            className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-destructive cursor-pointer"
+            className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-destructive cursor-pointer"
             aria-label="Xóa ghi chú"
           >
             <Trash2 className="size-3" />
@@ -305,7 +304,7 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
       dueDate: getTodayKey(),
     })
     toast({
-      title: 'Đã chuyển ghi chú thành Task hôm nay',
+      title: 'Đã chuyển ghi chú thành nhiệm vụ hôm nay',
       description: title,
       variant: 'success',
     })
@@ -331,15 +330,19 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
 
   return (
     <Card className="flex flex-col lg:sticky lg:top-20">
-      <CardHeader className="pb-3 flex-row items-center justify-between gap-2 space-y-0">
+      <CardHeader className="pb-3 flex-row items-center justify-between gap-2 space-y-0 border-b border-slate-200/60 dark:border-white/[0.05]">
         <div className="flex items-center gap-2 min-w-0">
-          <FileCode2 className="size-4 text-muted-foreground shrink-0" />
-          <CardTitle className="truncate">Quick Scratchpad</CardTitle>
+          <FileCode2 className="size-4 text-primary shrink-0" />
+          <CardTitle className="truncate">Ghi chú nhanh</CardTitle>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="font-mono text-[10px] uppercase text-primary tabular-nums">
-            {saveState === 'saved' ? 'Synced' : `${notes.length}`}
-          </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {saveState === 'saved' ? (
+            <span className="font-mono text-[10px] text-primary">Đã lưu</span>
+          ) : notes.length > 0 ? (
+            <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+              {notes.length}
+            </span>
+          ) : null}
           <Button
             type="button"
             size="sm"
@@ -354,9 +357,9 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-3">
-        {/* Clean Surface Composer */}
-        <div className="rounded-lg bg-muted/40 p-3 focus-within:ring-2 focus-within:ring-ring/35 transition-shadow">
+      {/* Seamless unified writing surface — zero box-in-box nesting */}
+      <CardContent className="pt-4 space-y-3">
+        <div>
           <textarea
             ref={draftInputRef}
             data-testid="scratchpad-draft-input"
@@ -371,22 +374,22 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
                 handleStartNewNote()
               }
             }}
-            rows={3}
-            placeholder="Dán nhanh link, đoạn code hoặc ghi chú tạm..."
-            className="w-full resize-none bg-transparent font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/75 focus:outline-none"
+            rows={allSavedNotes.length === 0 ? 7 : 4}
+            placeholder="Dán nhanh liên kết, đoạn code hoặc ý tưởng tạm... Tự động lưu ngay khi bạn gõ."
+            className="w-full resize-none bg-transparent font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground/60 focus:outline-none"
           />
 
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/60 pt-2">
-            <span className="font-mono text-[10px] text-muted-foreground/80">
-              {draftContent.trim() ? 'Tự lưu • Ctrl+Enter tạo mới' : 'Tự lưu lên Supabase'}
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200/60 dark:border-white/[0.05] pt-2.5">
+            <span className="text-[11px] text-muted-foreground/75">
+              {draftContent.trim() ? 'Ctrl+Enter để tách thành ghi chú mới' : 'Tự động đồng bộ'}
             </span>
             {draftContent.trim() && (
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => void handleConvertToTask(draftContent)}
-                  className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary cursor-pointer"
-                  title="Chuyển thành Task hôm nay"
+                  className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-primary cursor-pointer"
+                  title="Chuyển thành nhiệm vụ hôm nay"
                   aria-label="Chuyển ghi chú đang nhập thành Task"
                 >
                   <CheckSquare className="size-3" />
@@ -394,13 +397,13 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
                 <button
                   type="button"
                   onClick={() => void handleDraftCopy()}
-                  className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 font-mono text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                  className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 font-mono text-[10px] text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground cursor-pointer"
                   aria-label="Copy ghi chú đang nhập"
                 >
                   {draftCopied ? (
                     <>
                       <Check className="size-3 text-primary" />
-                      <span className="text-primary">Copied</span>
+                      <span className="text-primary">Đã chép</span>
                     </>
                   ) : (
                     <>
@@ -412,7 +415,7 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
                 <button
                   type="button"
                   onClick={handleDeleteDraft}
-                  className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-destructive cursor-pointer"
+                  className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-destructive cursor-pointer"
                   aria-label="Xóa ghi chú đang nhập"
                 >
                   <Trash2 className="size-3" />
@@ -424,21 +427,21 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
 
         {/* Inline Search Filter when >= 3 saved notes */}
         {allSavedNotes.length >= 3 && (
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" />
+          <div className="relative pt-1">
+            <Search className="pointer-events-none absolute left-2.5 top-[calc(50%+2px)] size-3 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Lọc nhanh ghi chú..."
-              className="h-7 w-full rounded-lg border border-border/80 bg-background/60 pl-7 pr-2.5 font-mono text-[11px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
+              placeholder="Lọc ghi chú đã lưu..."
+              className="h-7 w-full rounded-lg border border-slate-200/70 dark:border-white/[0.08] bg-background/50 pl-7 pr-2.5 text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-ring/40 transition-all duration-150"
             />
           </div>
         )}
 
-        {/* Hairline-divided Saved Notes */}
+        {/* Saved Notes List — only shown when saved notes exist (clean empty placeholder above) */}
         {filteredSavedList.length > 0 ? (
-          <div className="divide-y divide-border/60 max-h-[26rem] overflow-y-auto px-2 -mx-2">
+          <div className="divide-y divide-slate-200/60 dark:divide-white/[0.05] border-t border-slate-200/60 dark:border-white/[0.05] max-h-[24rem] overflow-y-auto px-2 -mx-2">
             {filteredSavedList.map((note) => (
               <ScratchpadNoteRow
                 key={note.id}
@@ -451,18 +454,11 @@ export function QuickScratchpad({ notes }: QuickScratchpadProps) {
               />
             ))}
           </div>
-        ) : searchQuery.trim() ? (
-          <p className="py-4 text-center text-xs text-muted-foreground">
-            Không tìm thấy ghi chú khớp &ldquo;{searchQuery.trim()}&rdquo;.
-          </p>
         ) : (
-          !draftContent.trim() && (
-            <EmptyState
-              compact
-              icon={FileCode2}
-              title="Chưa có ghi chú tạm"
-              description="Gõ hoặc dán link/code vào ô phía trên để tự lưu ngay."
-            />
+          searchQuery.trim() && (
+            <p className="py-3 text-center text-xs text-muted-foreground">
+              Không tìm thấy ghi chú khớp &ldquo;{searchQuery.trim()}&rdquo;.
+            </p>
           )
         )}
       </CardContent>

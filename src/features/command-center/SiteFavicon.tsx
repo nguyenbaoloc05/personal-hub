@@ -61,20 +61,20 @@ export function SiteFavicon({ url, id = '', name, className, muted = false }: Si
   const FallbackIcon = getFallbackIcon(id, name)
 
   if (!faviconUrl || failedUrl === faviconUrl) {
-    return <FallbackIcon className={cn('size-4', className)} />
+    return <FallbackIcon className={cn('size-4.5', className)} />
   }
 
   return (
     <img
       src={faviconUrl}
       alt=""
-      width={18}
-      height={18}
+      width={20}
+      height={20}
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailedUrl(faviconUrl)}
       className={cn(
-        'size-4.5 rounded-[3px] object-contain',
+        'size-5 rounded-[4px] object-contain',
         muted && 'grayscale opacity-70',
         className,
       )}

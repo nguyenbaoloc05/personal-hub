@@ -62,12 +62,22 @@ export function NowNextHud({
 
   return (
     <section
-      aria-label="Now & Next HUD"
-      className="overflow-hidden rounded-xl border border-border bg-card shadow-xs"
+      aria-label="Lịch trình hiện tại và kế tiếp"
+      className="relative overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-all duration-150 hover:border-foreground/15 dark:hover:border-white/15"
     >
-      {/* Top Telemetry Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/30 px-4 py-2">
-        <div className="flex items-center gap-2.5 min-w-0">
+      {/* Ultra-subtle glass top highlight & top-edge specular sheen */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-primary/[0.06] via-primary/[0.015] to-transparent"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/35 to-transparent"
+      />
+
+      {/* Clean Minimal Top Bar */}
+      <div className="relative flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 dark:border-white/[0.05] px-5 py-2.5 sm:px-6">
+        <div className="flex items-center gap-2 min-w-0">
           <span
             className={cn(
               'size-2 rounded-full shrink-0',
@@ -75,93 +85,78 @@ export function NowNextHud({
                 ? 'bg-amber-500 animate-pulse'
                 : currentBlock
                   ? 'bg-primary animate-pulse'
-                  : 'bg-muted-foreground/50',
+                  : 'bg-primary/50',
             )}
           />
-          <span className="font-mono text-[11px] font-medium uppercase tracking-widest text-muted-foreground truncate">
-            COMMAND HUD //{' '}
-            <span className="text-foreground">
-              {isFocusLocked
-                ? 'FOCUS LOCKED'
-                : currentBlock
-                  ? 'BLOCK ACTIVE'
-                  : 'STANDBY'}
-            </span>
+          <span className="text-xs font-medium text-muted-foreground truncate">
+            {isFocusLocked
+              ? 'Đang trong phiên Focus'
+              : currentBlock
+                ? 'Đang theo khung giờ'
+                : 'Nhịp làm việc hôm nay'}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="hidden sm:inline-flex items-center rounded border border-border/80 bg-background/70 px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-            FOCUS TODAY: <strong className="ml-1 text-foreground">{todayFocusMinutes}m</strong>
+        <div className="flex items-center gap-1.5">
+          <span className="hidden sm:inline-flex items-center rounded-md bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+            Tập trung hôm nay:
+            <strong className="ml-1 font-mono text-foreground">{todayFocusMinutes}p</strong>
           </span>
           <Button
             type="button"
             size="sm"
             variant="ghost"
             onClick={() => openAddDialog('now')}
-            className="h-7 gap-1.5 px-2 font-mono text-[11px]"
+            className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
           >
             <SlidersHorizontal className="size-3" />
-            <span>Time-blocks ({todayBlocks.length})</span>
+            <span className="tabular-nums">Lịch ({todayBlocks.length})</span>
           </Button>
           <Button
             type="button"
             size="sm"
             variant="secondary"
             onClick={() => openAddDialog('now')}
-            aria-label="Thêm time-block"
+            aria-label="Thêm khung giờ"
             className="h-7 gap-1 px-2.5 text-xs"
           >
             <Plus className="size-3.5" />
-            <span className="hidden sm:inline">Thêm block</span>
+            <span className="hidden sm:inline">Thêm lịch</span>
           </Button>
         </div>
       </div>
 
-      {/* Main 3-Panel HUD Grid */}
-      <div className="grid grid-cols-1 divide-y divide-border/70 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-        {/* 1. Real-time Digital Clock */}
-        <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-              LOCAL TIME
-            </span>
-            <span className="font-mono text-[10px] text-muted-foreground">24H LIVE</span>
+      {/* Main 3-Panel HUD Grid with ultra-soft dividers */}
+      <div className="relative grid grid-cols-1 divide-y divide-slate-200/60 dark:divide-white/[0.05] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+        {/* 1. Prominent Real-time Digital Clock */}
+        <div className="flex flex-col justify-center p-5 sm:p-6 lg:col-span-4">
+          <div
+            data-testid="hud-clock"
+            className="font-mono text-5xl font-semibold tracking-tight tabular-nums text-foreground sm:text-[3.25rem] leading-none"
+          >
+            {formatClockSeconds(now)}
           </div>
-
-          <div className="my-2">
-            <div
-              data-testid="hud-clock"
-              className="font-mono text-4xl font-semibold tracking-tight tabular-nums text-foreground sm:text-[2.65rem] leading-none"
-            >
-              {formatClockSeconds(now)}
-            </div>
-            <p className="mt-2 font-mono text-xs text-muted-foreground">
-              {formatFullDateVi(now)}
-            </p>
-          </div>
+          <p className="mt-2.5 text-xs font-medium text-muted-foreground">
+            {formatFullDateVi(now)}
+          </p>
         </div>
 
-        {/* 2. CURRENT BLOCK */}
+        {/* 2. Current Block */}
         <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
-              <Radio className="size-3" />
-              Current Block
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+              <Radio className="size-3.5" />
+              Đang thực hiện
             </span>
-            {currentBlock ? (
+            {currentBlock && (
               <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
                 {currentBlock.startTime} – {currentBlock.endTime}
-              </span>
-            ) : (
-              <span className="font-mono text-[10px] uppercase text-muted-foreground">
-                FREE WINDOW
               </span>
             )}
           </div>
 
           {currentBlock ? (
-            <div className="mt-2.5 space-y-2.5">
+            <div className="mt-3 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <button
                   type="button"
@@ -198,7 +193,7 @@ export function NowNextHud({
           ) : (
             <div className="mt-3 flex items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                Chưa có khung giờ đang diễn ra.
+                Chưa có khung giờ nào đang diễn ra.
               </p>
               <Button
                 type="button"
@@ -214,24 +209,22 @@ export function NowNextHud({
           )}
         </div>
 
-        {/* 3. NEXT UP */}
+        {/* 3. Next Up */}
         <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-[var(--accent-secondary)]">
-              <ArrowRight className="size-3" />
-              NEXT UP
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-secondary)]">
+              <ArrowRight className="size-3.5" />
+              Tiếp theo
             </span>
-            {nextBlock ? (
+            {nextBlock && (
               <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
                 {nextBlock.startTime} – {nextBlock.endTime}
               </span>
-            ) : (
-              <span className="font-mono text-[10px] uppercase text-muted-foreground">CLEAR</span>
             )}
           </div>
 
           {nextBlock ? (
-            <div className="mt-2.5 space-y-2">
+            <div className="mt-3 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <button
                   type="button"
@@ -260,7 +253,7 @@ export function NowNextHud({
           ) : (
             <div className="mt-3 flex items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                Chưa lên lịch việc tiếp theo trong ngày.
+                Chưa có khung giờ kế tiếp trong ngày.
               </p>
               <Button
                 type="button"
@@ -281,7 +274,7 @@ export function NowNextHud({
       {todayBlocks.length > 0 && (
         <div
           aria-label="Timeline khung giờ hôm nay"
-          className="border-t border-border/70 bg-muted/20 px-4 py-2.5"
+          className="relative border-t border-slate-200/60 dark:border-white/[0.05] bg-muted/15 px-5 py-2.5 sm:px-6"
         >
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {todayBlocks.map((block) => {
@@ -295,15 +288,18 @@ export function NowNextHud({
                   key={block.id}
                   type="button"
                   onClick={() => openEditDialog(block)}
-                  style={{ flexGrow: duration, flexBasis: `${Math.min(220, Math.max(104, duration * 1.4))}px` }}
+                  style={{
+                    flexGrow: duration,
+                    flexBasis: `${Math.min(220, Math.max(104, duration * 1.4))}px`,
+                  }}
                   title={`${block.startTime}–${block.endTime} • ${block.title} (${block.category})`}
                   className={cn(
-                    'group relative flex min-w-[104px] items-center justify-between gap-2 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-all cursor-pointer',
+                    'group relative flex min-w-[104px] items-center justify-between gap-2 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-all duration-150 cursor-pointer',
                     status === 'live'
-                      ? 'border-primary/50 bg-primary/10 text-foreground shadow-2xs'
+                      ? 'border-primary/45 bg-primary/10 text-foreground shadow-2xs'
                       : status === 'done'
-                        ? 'border-border/60 bg-background/40 text-muted-foreground opacity-65 hover:opacity-95'
-                        : 'border-border/80 bg-background/75 text-foreground hover:border-ring/50',
+                        ? 'border-border/50 bg-background/40 text-muted-foreground opacity-65 hover:opacity-95'
+                        : 'border-border/75 bg-background/70 text-foreground hover:border-foreground/20 dark:hover:border-white/20',
                   )}
                 >
                   {status === 'live' && (
