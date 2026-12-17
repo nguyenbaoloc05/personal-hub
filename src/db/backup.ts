@@ -1,4 +1,6 @@
 import {
+  CALENDAR_COLORS,
+  CALENDAR_RECURRENCES,
   COURSE_COLORS,
   COURSE_TYPES,
   DEFAULT_SETTINGS,
@@ -9,6 +11,9 @@ import {
   type AiPromptDraft,
   type AiTool,
   type AppSettings,
+  type CalendarColor,
+  type CalendarEvent,
+  type CalendarRecurrence,
   type Course,
   type PomodoroSession,
   type ScratchpadNote,
@@ -190,12 +195,57 @@ function sanitizeAiTool(raw: unknown): AiTool | null {
   }
 }
 
+function sanitizeCalendarEvent(raw: unknown): CalendarEvent | null {
+  if (!isObject(raw)) return null
+  if (
+    typeof raw.id !== 'string' ||
+    typeof raw.title !== 'string' ||
+    typeof raw.startAt !== 'string' ||
+    typeof raw.endAt !== 'string'
+  ) {
+    return null
+  }
+  const color: CalendarColor =
+    typeof raw.color === 'string' && (CALENDAR_COLORS as readonly string[]).includes(raw.color)
+      ? (raw.color as CalendarColor)
+      : 'study'
+  const recurrence: CalendarRecurrence =
+    typeof raw.recurrence === 'string' &&
+    (CALENDAR_RECURRENCES as readonly string[]).includes(raw.recurrence)
+      ? (raw.recurrence as CalendarRecurrence)
+      : 'none'
+  const recurrenceDays = Array.isArray(raw.recurrenceDays)
+    ? raw.recurrenceDays.filter((d): d is number => typeof d === 'number' && d >= 0 && d <= 6)
+    : []
+  const reminders = Array.isArray(raw.reminders)
+    ? raw.reminders.filter((m): m is number => typeof m === 'number' && m >= 0 && m <= 43200)
+    : [10]
+  const now = Date.now()
+  return {
+    id: raw.id,
+    title: raw.title,
+    description: typeof raw.description === 'string' ? raw.description : '',
+    location: typeof raw.location === 'string' ? raw.location : '',
+    startAt: raw.startAt,
+    endAt: raw.endAt,
+    allDay: Boolean(raw.allDay),
+    color,
+    recurrence,
+    recurrenceDays,
+    recurrenceUntil: typeof raw.recurrenceUntil === 'string' ? raw.recurrenceUntil : null,
+    reminders,
+    createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : now,
+    updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : now,
+  }
+}
+
 export interface ParsedBackup {
   tasks: Task[]
   courses: Course[]
   pomodoroSessions: PomodoroSession[]
   timeBlocks: TimeBlock[]
   scratchpadNotes: ScratchpadNote[]
+  calendarEvents: CalendarEvent[]
   aiTools: AiTool[]
   aiPromptDraft?: AiPromptDraft
   settings?: AppSettings
@@ -234,6 +284,11 @@ export function parseAndValidateBackup(jsonText: string): ParsedBackup {
     ? data.scratchpadNotes
         .map(sanitizeScratchpadNote)
         .filter((n): n is ScratchpadNote => n !== null)
+    : []
+  const calendarEvents = Array.isArray(data.calendarEvents)
+    ? data.calendarEvents
+        .map(sanitizeCalendarEvent)
+        .filter((e): e is CalendarEvent => e !== null)
     : []
   const aiTools = Array.isArray(data.aiTools)
     ? data.aiTools.map(sanitizeAiTool).filter((t): t is AiTool => t !== null)
@@ -313,6 +368,7 @@ export function parseAndValidateBackup(jsonText: string): ParsedBackup {
     pomodoroSessions,
     timeBlocks,
     scratchpadNotes,
+    calendarEvents,
     aiTools,
     aiPromptDraft,
     settings,

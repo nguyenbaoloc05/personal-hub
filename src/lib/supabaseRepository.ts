@@ -4,6 +4,8 @@ import {
   DEFAULT_ACTIVE_POMODORO,
   DEFAULT_AI_PROMPT_DRAFT,
   DEFAULT_SETTINGS,
+  CALENDAR_COLORS,
+  CALENDAR_RECURRENCES,
   normalizeLayoutMode,
   normalizeThemeMode,
   type ActivePomodoroState,
@@ -11,6 +13,9 @@ import {
   type AiTool,
   type AiToolStatus,
   type AppSettings,
+  type CalendarColor,
+  type CalendarEvent,
+  type CalendarRecurrence,
   type Course,
   type CourseColor,
   type CourseType,
@@ -229,6 +234,67 @@ function scratchpadToRow(userId: string, n: ScratchpadNote) {
   }
 }
 
+function mapCalendarEventRow(row: Record<string, unknown>): CalendarEvent {
+  const rawColor = String(row.color ?? 'study')
+  const color: CalendarColor = (CALENDAR_COLORS as readonly string[]).includes(rawColor)
+    ? (rawColor as CalendarColor)
+    : 'study'
+  const rawRec = String(row.recurrence ?? 'none')
+  const recurrence: CalendarRecurrence = (CALENDAR_RECURRENCES as readonly string[]).includes(rawRec)
+    ? (rawRec as CalendarRecurrence)
+    : 'none'
+  const recurrenceDays = Array.isArray(row.recurrence_days)
+    ? row.recurrence_days
+        .map((v) => Number(v))
+        .filter((v) => Number.isInteger(v) && v >= 0 && v <= 6)
+    : []
+  const reminders = Array.isArray(row.reminders)
+    ? row.reminders
+        .map((v) => Number(v))
+        .filter((v) => Number.isFinite(v) && v >= 0 && v <= 43200)
+    : [10]
+
+  return {
+    id: String(row.id),
+    title: String(row.title ?? ''),
+    description: String(row.description ?? ''),
+    location: String(row.location ?? ''),
+    startAt: String(row.start_at ?? new Date().toISOString()),
+    endAt: String(row.end_at ?? new Date().toISOString()),
+    allDay: Boolean(row.all_day),
+    color,
+    recurrence,
+    recurrenceDays,
+    recurrenceUntil:
+      typeof row.recurrence_until === 'string' && row.recurrence_until
+        ? row.recurrence_until.slice(0, 10)
+        : null,
+    reminders,
+    createdAt: toMs(row.created_at as string),
+    updatedAt: toMs(row.updated_at as string),
+  }
+}
+
+function calendarEventToRow(userId: string, ev: CalendarEvent) {
+  return {
+    id: ev.id,
+    user_id: userId,
+    title: ev.title,
+    description: ev.description,
+    location: ev.location,
+    start_at: ev.startAt,
+    end_at: ev.endAt,
+    all_day: ev.allDay,
+    color: ev.color,
+    recurrence: ev.recurrence,
+    recurrence_days: ev.recurrenceDays,
+    recurrence_until: ev.recurrenceUntil,
+    reminders: ev.reminders,
+    created_at: new Date(ev.createdAt).toISOString(),
+    updated_at: new Date(ev.updatedAt).toISOString(),
+  }
+}
+
 function mapAiToolRow(row: Record<string, unknown>): AiTool {
   const status: AiToolStatus =
     row.status === 'low' || row.status === 'cooldown' ? row.status : 'ready'
@@ -336,6 +402,7 @@ export interface HydratedUserData {
   sessions: PomodoroSession[]
   timeBlocks: TimeBlock[]
   scratchpadNotes: ScratchpadNote[]
+  calendarEvents: CalendarEvent[]
   aiTools: AiTool[]
   settings: AppSettings
   activePomodoro: ActivePomodoroState
@@ -349,6 +416,7 @@ export async function fetchAllUserData(userId: string): Promise<HydratedUserData
     sessionsRes,
     timeBlocksRes,
     notesRes,
+    calendarRes,
     aiRes,
     settingsRes,
   ] = await Promise.all([
@@ -357,6 +425,7 @@ export async function fetchAllUserData(userId: string): Promise<HydratedUserData
     supabase.from('pomodoro_sessions').select('*').eq('user_id', userId),
     supabase.from('time_blocks').select('*').eq('user_id', userId),
     supabase.from('scratchpad_notes').select('*').eq('user_id', userId),
+    supabase.from('calendar_events').select('*').eq('user_id', userId),
     supabase.from('ai_quotas').select('*').eq('user_id', userId),
     supabase.from('user_settings').select('*').eq('user_id', userId).maybeSingle(),
   ])
@@ -367,6 +436,7 @@ export async function fetchAllUserData(userId: string): Promise<HydratedUserData
     sessionsRes.error ||
     timeBlocksRes.error ||
     notesRes.error ||
+    calendarRes.error ||
     aiRes.error ||
     settingsRes.error
 
@@ -384,6 +454,9 @@ export async function fetchAllUserData(userId: string): Promise<HydratedUserData
   )
   const scratchpadNotes = (notesRes.data ?? []).map((r) =>
     mapScratchpadRow(r as Record<string, unknown>),
+  )
+  const calendarEvents = (calendarRes.data ?? []).map((r) =>
+    mapCalendarEventRow(r as Record<string, unknown>),
   )
   let aiTools = (aiRes.data ?? []).map((r) => mapAiToolRow(r as Record<string, unknown>))
 
@@ -445,6 +518,7 @@ export async function fetchAllUserData(userId: string): Promise<HydratedUserData
     sessions,
     timeBlocks,
     scratchpadNotes,
+    calendarEvents,
     aiTools,
     settings: mappedSettings.settings,
     activePomodoro: mappedSettings.activePomodoro,
@@ -529,6 +603,28 @@ export async function deleteScratchpadRemote(userId: string, noteId: string): Pr
     .from('scratchpad_notes')
     .delete()
     .eq('id', noteId)
+    .eq('user_id', userId)
+  if (error) throw new Error(error.message)
+}
+
+export async function upsertCalendarEventRemote(
+  userId: string,
+  event: CalendarEvent,
+): Promise<void> {
+  const { error } = await supabase
+    .from('calendar_events')
+    .upsert(calendarEventToRow(userId, event), { onConflict: 'id' })
+  if (error) throw new Error(error.message)
+}
+
+export async function deleteCalendarEventRemote(
+  userId: string,
+  eventId: string,
+): Promise<void> {
+  const { error } = await supabase
+    .from('calendar_events')
+    .delete()
+    .eq('id', eventId)
     .eq('user_id', userId)
   if (error) throw new Error(error.message)
 }
@@ -768,6 +864,7 @@ export async function clearAllSupabaseUserData(userId: string): Promise<void> {
     supabase.from('tasks').delete().eq('user_id', userId),
     supabase.from('time_blocks').delete().eq('user_id', userId),
     supabase.from('scratchpad_notes').delete().eq('user_id', userId),
+    supabase.from('calendar_events').delete().eq('user_id', userId),
   ]
   for (const op of deletes) {
     const { error } = await op
@@ -827,6 +924,7 @@ export async function importBackupToSupabase(
   }))
   const timeBlocks = backup.timeBlocks.map((b) => ({ ...b, id: ensureUuid(b.id) }))
   const scratchpadNotes = backup.scratchpadNotes.map((n) => ({ ...n, id: ensureUuid(n.id) }))
+  const calendarEvents = backup.calendarEvents.map((e) => ({ ...e, id: ensureUuid(e.id) }))
   const aiTools = backup.aiTools.map((a) => ({ ...a, id: ensureUuid(a.id) }))
 
   if (courses.length > 0) {
@@ -857,6 +955,12 @@ export async function importBackupToSupabase(
     const { error } = await supabase
       .from('scratchpad_notes')
       .upsert(scratchpadNotes.map((n) => scratchpadToRow(userId, n)), { onConflict: 'id' })
+    if (error) throw new Error(error.message)
+  }
+  if (calendarEvents.length > 0) {
+    const { error } = await supabase
+      .from('calendar_events')
+      .upsert(calendarEvents.map((e) => calendarEventToRow(userId, e)), { onConflict: 'id' })
     if (error) throw new Error(error.message)
   }
   if (aiTools.length > 0) {

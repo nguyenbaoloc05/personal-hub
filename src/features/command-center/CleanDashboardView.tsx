@@ -35,7 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import type { Course, PomodoroSession, Task, TimeBlock } from '@/db/types'
+import type { CalendarEvent, Course, PomodoroSession, Task, TimeBlock } from '@/db/types'
 import { useData } from '@/store/DataContext'
 import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
 import { PomodoroRing } from '@/features/pomodoro/PomodoroRing'
@@ -56,6 +56,7 @@ interface CleanDashboardViewProps {
   courses: Course[]
   sessions: PomodoroSession[]
   timeBlocks: TimeBlock[]
+  calendarEvents: CalendarEvent[]
   onOpenQuickCapture: () => void
   onStartPomodoroForTask: (task: Task) => void
 }
@@ -79,6 +80,7 @@ export function CleanDashboardView({
   courses,
   sessions,
   timeBlocks,
+  calendarEvents,
   onOpenQuickCapture,
   onStartPomodoroForTask,
 }: CleanDashboardViewProps) {
@@ -141,6 +143,7 @@ export function CleanDashboardView({
       {/* 1. Spacious Now & Next HUD */}
       <NowNextHud
         timeBlocks={timeBlocks}
+        calendarEvents={calendarEvents}
         isFocusLocked={isFocusLocked}
         todayFocusMinutes={todayFocusMinutes}
       />

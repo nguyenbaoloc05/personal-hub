@@ -24,7 +24,9 @@ export function unlockAudio(): void {
   }
 }
 
-export function playChime(kind: 'focus-complete' | 'break-complete' = 'focus-complete'): void {
+export function playChime(
+  kind: 'focus-complete' | 'break-complete' | 'reminder' = 'focus-complete',
+): void {
   try {
     const ctx = getAudioContext()
     if (!ctx) return
@@ -34,7 +36,11 @@ export function playChime(kind: 'focus-complete' | 'break-complete' = 'focus-com
 
     const now = ctx.currentTime
     const notes =
-      kind === 'focus-complete' ? [523.25, 659.25, 783.99] : [659.25, 523.25]
+      kind === 'focus-complete'
+        ? [523.25, 659.25, 783.99]
+        : kind === 'reminder'
+          ? [587.33, 880.0]
+          : [659.25, 523.25]
 
     notes.forEach((freq, idx) => {
       const start = now + idx * 0.18

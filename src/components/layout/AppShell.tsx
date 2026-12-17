@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   Activity,
+  CalendarDays,
   CheckSquare,
   Columns2,
   Cpu,
@@ -50,20 +51,22 @@ export interface NavItemDef {
 
 export const COMMAND_CENTER_TABS: NavItemDef[] = [
   { id: 'dashboard', label: 'Tổng quan', shortLabel: 'Tổng quan', icon: Terminal, shortcut: '1' },
-  { id: 'todo', label: 'Nhiệm vụ', shortLabel: 'Tasks', icon: CheckSquare, shortcut: '2' },
-  { id: 'pomodoro', label: 'Pomodoro', shortLabel: 'Focus', icon: Timer, shortcut: '3' },
-  { id: 'study', label: 'Học tập', shortLabel: 'Study', icon: GraduationCap, shortcut: '4' },
-  { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '5' },
-  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '6' },
+  { id: 'calendar', label: 'Lịch', shortLabel: 'Lịch', icon: CalendarDays, shortcut: '2' },
+  { id: 'todo', label: 'Nhiệm vụ', shortLabel: 'Tasks', icon: CheckSquare, shortcut: '3' },
+  { id: 'pomodoro', label: 'Pomodoro', shortLabel: 'Focus', icon: Timer, shortcut: '4' },
+  { id: 'study', label: 'Học tập', shortLabel: 'Study', icon: GraduationCap, shortcut: '5' },
+  { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '6' },
+  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '7' },
 ]
 
 export const CLEAN_MODE_TABS: NavItemDef[] = [
   { id: 'dashboard', label: 'Tập trung', shortLabel: 'Focus', icon: Sparkles, shortcut: '1' },
-  { id: 'study', label: 'Học tập', shortLabel: 'Study', icon: GraduationCap, shortcut: '2' },
-  { id: 'telemetry', label: 'Thống kê', shortLabel: 'Streak', icon: Activity, shortcut: '3' },
-  { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '4' },
-  { id: 'scratchpad', label: 'Ghi chú nhanh', shortLabel: 'Notes', icon: FileCode2, shortcut: '5' },
-  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '6' },
+  { id: 'calendar', label: 'Lịch', shortLabel: 'Lịch', icon: CalendarDays, shortcut: '2' },
+  { id: 'study', label: 'Học tập', shortLabel: 'Study', icon: GraduationCap, shortcut: '3' },
+  { id: 'telemetry', label: 'Thống kê', shortLabel: 'Streak', icon: Activity, shortcut: '4' },
+  { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '5' },
+  { id: 'scratchpad', label: 'Ghi chú nhanh', shortLabel: 'Notes', icon: FileCode2, shortcut: '6' },
+  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '7' },
 ]
 
 export function getNavTabsForLayout(layoutMode: LayoutMode): NavItemDef[] {
@@ -643,7 +646,7 @@ export function AppShell({
       {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Điều hướng di động"
-        className="fixed bottom-0 left-0 right-0 z-30 grid h-15 grid-cols-6 border-t border-border bg-background/90 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid h-15 grid-cols-7 border-t border-border bg-background/90 backdrop-blur-md md:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon

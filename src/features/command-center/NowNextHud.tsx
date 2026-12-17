@@ -1,29 +1,32 @@
 import * as React from 'react'
-import { ArrowRight, CalendarClock, Plus, Radio, SlidersHorizontal } from 'lucide-react'
+import { ArrowRight, Calendar, CalendarClock, Plus, Radio, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import type { TimeBlock } from '@/db/types'
-import { CATEGORY_META } from '@/features/todo/taskUtils'
+import type { CalendarEvent, TimeBlock } from '@/db/types'
 import {
   formatClockSeconds,
   formatFullDateVi,
   formatMinutesCountdown,
   getBlockStatus,
   parseHHMMToMinutes,
-  resolveNowAndNext,
+  resolveMergedNowAndNext,
+  type UnifiedHudEntry,
 } from './timeBlockUtils'
 import { TimeBlockDialog, type TimeBlockQuickPreset } from './TimeBlockDialog'
+import { CalendarEventDialog } from '@/features/calendar/CalendarEventDialog'
 import { cn } from '@/lib/utils'
 
 interface NowNextHudProps {
   timeBlocks: TimeBlock[]
+  calendarEvents?: CalendarEvent[]
   isFocusLocked: boolean
   todayFocusMinutes: number
 }
 
 export function NowNextHud({
   timeBlocks,
+  calendarEvents = [],
   isFocusLocked,
   todayFocusMinutes,
 }: NowNextHudProps) {
@@ -31,6 +34,7 @@ export function NowNextHud({
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [editingBlock, setEditingBlock] = React.useState<TimeBlock | null>(null)
   const [quickPreset, setQuickPreset] = React.useState<TimeBlockQuickPreset>(null)
+  const [editingCalendarEvent, setEditingCalendarEvent] = React.useState<CalendarEvent | null>(null)
 
   React.useEffect(() => {
     const id = window.setInterval(() => {
@@ -41,12 +45,16 @@ export function NowNextHud({
 
   const {
     todayBlocks,
-    currentBlock,
+    todayEntries,
+    currentEntry,
     currentProgressPct,
     currentRemainingMinutes,
-    nextBlock,
+    nextEntry,
     minutesUntilNext,
-  } = React.useMemo(() => resolveNowAndNext(timeBlocks, now), [timeBlocks, now])
+  } = React.useMemo(
+    () => resolveMergedNowAndNext(timeBlocks, calendarEvents, now),
+    [timeBlocks, calendarEvents, now],
+  )
 
   const openAddDialog = (preset: TimeBlockQuickPreset) => {
     setEditingBlock(null)
@@ -54,10 +62,14 @@ export function NowNextHud({
     setDialogOpen(true)
   }
 
-  const openEditDialog = (block: TimeBlock) => {
-    setEditingBlock(block)
-    setQuickPreset(null)
-    setDialogOpen(true)
+  const openEntry = (entry: UnifiedHudEntry) => {
+    if (entry.source === 'calendar' && entry.calendarEvent) {
+      setEditingCalendarEvent(entry.calendarEvent)
+    } else if (entry.timeBlock) {
+      setEditingBlock(entry.timeBlock)
+      setQuickPreset(null)
+      setDialogOpen(true)
+    }
   }
 
   return (
@@ -83,7 +95,7 @@ export function NowNextHud({
               'size-2 rounded-full shrink-0',
               isFocusLocked
                 ? 'bg-amber-500 animate-pulse'
-                : currentBlock
+                : currentEntry
                   ? 'bg-primary animate-pulse'
                   : 'bg-primary/50',
             )}
@@ -91,8 +103,8 @@ export function NowNextHud({
           <span className="text-xs font-medium text-muted-foreground truncate">
             {isFocusLocked
               ? 'Đang trong phiên Focus'
-              : currentBlock
-                ? 'Đang theo khung giờ'
+              : currentEntry
+                ? 'Đang theo lịch trình'
                 : 'Nhịp làm việc hôm nay'}
           </span>
         </div>
@@ -110,7 +122,7 @@ export function NowNextHud({
             className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
           >
             <SlidersHorizontal className="size-3" />
-            <span className="tabular-nums">Lịch ({todayBlocks.length})</span>
+            <span className="tabular-nums">Lịch ({todayEntries.length})</span>
           </Button>
           <Button
             type="button"
@@ -141,38 +153,38 @@ export function NowNextHud({
           </p>
         </div>
 
-        {/* 2. Current Block */}
+        {/* 2. Current Entry (Merged TimeBlock + CalendarEvent) */}
         <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
               <Radio className="size-3.5" />
               Đang thực hiện
             </span>
-            {currentBlock && (
+            {currentEntry && (
               <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
-                {currentBlock.startTime} – {currentBlock.endTime}
+                {currentEntry.startTime} – {currentEntry.endTime}
               </span>
             )}
           </div>
 
-          {currentBlock ? (
+          {currentEntry ? (
             <div className="mt-3 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => openEditDialog(currentBlock)}
-                  className="text-left text-sm font-semibold leading-snug hover:underline underline-offset-4 cursor-pointer line-clamp-2"
+                  onClick={() => openEntry(currentEntry)}
+                  className="text-left text-sm font-semibold leading-snug hover:underline underline-offset-4 cursor-pointer line-clamp-2 flex items-center gap-1.5"
                 >
-                  {currentBlock.title}
+                  {currentEntry.source === 'calendar' && (
+                    <Calendar className="size-3.5 shrink-0 text-primary" />
+                  )}
+                  <span className="line-clamp-2">{currentEntry.title}</span>
                 </button>
                 <Badge
                   variant="outline"
-                  className={cn(
-                    'shrink-0 text-[10px]',
-                    CATEGORY_META[currentBlock.category].badgeClass,
-                  )}
+                  className={cn('shrink-0 text-[10px]', currentEntry.badgeClass)}
                 >
-                  {currentBlock.category}
+                  {currentEntry.badgeLabel}
                 </Badge>
               </div>
 
@@ -209,38 +221,38 @@ export function NowNextHud({
           )}
         </div>
 
-        {/* 3. Next Up */}
+        {/* 3. Next Entry (Merged TimeBlock + CalendarEvent) */}
         <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-secondary)]">
               <ArrowRight className="size-3.5" />
               Tiếp theo
             </span>
-            {nextBlock && (
+            {nextEntry && (
               <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
-                {nextBlock.startTime} – {nextBlock.endTime}
+                {nextEntry.startTime} – {nextEntry.endTime}
               </span>
             )}
           </div>
 
-          {nextBlock ? (
+          {nextEntry ? (
             <div className="mt-3 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => openEditDialog(nextBlock)}
-                  className="text-left text-sm font-semibold leading-snug hover:underline underline-offset-4 cursor-pointer line-clamp-2"
+                  onClick={() => openEntry(nextEntry)}
+                  className="text-left text-sm font-semibold leading-snug hover:underline underline-offset-4 cursor-pointer flex items-center gap-1.5"
                 >
-                  {nextBlock.title}
+                  {nextEntry.source === 'calendar' && (
+                    <Calendar className="size-3.5 shrink-0 text-[var(--accent-secondary)]" />
+                  )}
+                  <span className="line-clamp-2">{nextEntry.title}</span>
                 </button>
                 <Badge
                   variant="outline"
-                  className={cn(
-                    'shrink-0 text-[10px]',
-                    CATEGORY_META[nextBlock.category].badgeClass,
-                  )}
+                  className={cn('shrink-0 text-[10px]', nextEntry.badgeClass)}
                 >
-                  {nextBlock.category}
+                  {nextEntry.badgeLabel}
                 </Badge>
               </div>
               <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-muted-foreground">
@@ -270,29 +282,29 @@ export function NowNextHud({
         </div>
       </div>
 
-      {/* Compact Interactive Day Timeline Strip */}
-      {todayBlocks.length > 0 && (
+      {/* Compact Interactive Day Timeline Strip (TimeBlocks + Calendar Events) */}
+      {todayEntries.length > 0 && (
         <div
           aria-label="Timeline khung giờ hôm nay"
           className="relative border-t border-slate-200/60 dark:border-white/[0.05] bg-muted/15 px-5 py-2.5 sm:px-6"
         >
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {todayBlocks.map((block) => {
-              const status = getBlockStatus(block, now)
+            {todayEntries.map((entry) => {
+              const status = getBlockStatus(entry, now)
               const duration = Math.max(
                 20,
-                parseHHMMToMinutes(block.endTime) - parseHHMMToMinutes(block.startTime),
+                parseHHMMToMinutes(entry.endTime) - parseHHMMToMinutes(entry.startTime),
               )
               return (
                 <button
-                  key={block.id}
+                  key={entry.id}
                   type="button"
-                  onClick={() => openEditDialog(block)}
+                  onClick={() => openEntry(entry)}
                   style={{
                     flexGrow: duration,
                     flexBasis: `${Math.min(220, Math.max(104, duration * 1.4))}px`,
                   }}
-                  title={`${block.startTime}–${block.endTime} • ${block.title} (${block.category})`}
+                  title={`${entry.startTime}–${entry.endTime} • ${entry.title} (${entry.badgeLabel})`}
                   className={cn(
                     'group relative flex min-w-[104px] items-center justify-between gap-2 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-all duration-150 cursor-pointer',
                     status === 'live'
@@ -308,9 +320,14 @@ export function NowNextHud({
                       className="absolute inset-x-0 bottom-0 h-0.5 bg-accent-gradient"
                     />
                   )}
-                  <span className="truncate text-[11px] font-medium">{block.title}</span>
+                  <span className="flex items-center gap-1 truncate text-[11px] font-medium">
+                    {entry.source === 'calendar' && (
+                      <Calendar className="size-3 shrink-0 text-primary" />
+                    )}
+                    <span className="truncate">{entry.title}</span>
+                  </span>
                   <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
-                    {block.startTime}
+                    {entry.startTime}
                   </span>
                 </button>
               )
@@ -325,6 +342,14 @@ export function NowNextHud({
         todayBlocks={todayBlocks}
         initialEditingBlock={editingBlock}
         quickPreset={quickPreset}
+      />
+
+      <CalendarEventDialog
+        open={editingCalendarEvent !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingCalendarEvent(null)
+        }}
+        event={editingCalendarEvent}
       />
     </section>
   )

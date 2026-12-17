@@ -166,6 +166,31 @@ create table if not exists public.user_settings (
   updated_at timestamptz not null default now()
 );
 
+-- ----------------------------------------------------------------------------
+-- 9. calendar_events (Google Calendar-style Events & Reminders)
+-- ----------------------------------------------------------------------------
+create table if not exists public.calendar_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  description text not null default '',
+  location text not null default '',
+  start_at timestamptz not null,
+  end_at timestamptz not null,
+  all_day boolean not null default false,
+  color text not null default 'study' check (color in ('study', 'work', 'project', 'sport', 'personal')),
+  recurrence text not null default 'none' check (recurrence in ('none', 'daily', 'weekly', 'monthly')),
+  recurrence_days integer[] not null default '{}',
+  recurrence_until date,
+  reminders integer[] not null default '{10}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint calendar_events_end_after_start check (end_at >= start_at)
+);
+
+create index if not exists idx_calendar_events_user_start
+  on public.calendar_events(user_id, start_at);
+
 -- ============================================================================
 -- Row Level Security (RLS)
 -- ============================================================================
@@ -178,6 +203,7 @@ alter table public.time_blocks enable row level security;
 alter table public.scratchpad_notes enable row level security;
 alter table public.ai_quotas enable row level security;
 alter table public.user_settings enable row level security;
+alter table public.calendar_events enable row level security;
 
 -- profiles policies
 drop policy if exists "profiles_select_own" on public.profiles;
@@ -348,6 +374,26 @@ $$;
 
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 
+-- ============================================================================
+-- RLS Policies for calendar_events
+-- ============================================================================
+
+drop policy if exists "calendar_events_select_own" on public.calendar_events;
+create policy "calendar_events_select_own" on public.calendar_events
+  for select using ((select auth.uid()) = user_id);
+
+drop policy if exists "calendar_events_insert_own" on public.calendar_events;
+create policy "calendar_events_insert_own" on public.calendar_events
+  for insert with check ((select auth.uid()) = user_id);
+
+drop policy if exists "calendar_events_update_own" on public.calendar_events;
+create policy "calendar_events_update_own" on public.calendar_events
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+drop policy if exists "calendar_events_delete_own" on public.calendar_events;
+create policy "calendar_events_delete_own" on public.calendar_events
+  for delete using ((select auth.uid()) = user_id);
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
@@ -430,3 +476,23 @@ create index if not exists idx_pomodoro_sessions_task_id on public.pomodoro_sess
 create index if not exists idx_pomodoro_sessions_course_id on public.pomodoro_sessions(course_id);
 
 revoke all on function public.handle_new_user() from public, anon, authenticated;
+
+-- ============================================================================
+-- RLS Policies for calendar_events
+-- ============================================================================
+
+drop policy if exists "calendar_events_select_own" on public.calendar_events;
+create policy "calendar_events_select_own" on public.calendar_events
+  for select using ((select auth.uid()) = user_id);
+
+drop policy if exists "calendar_events_insert_own" on public.calendar_events;
+create policy "calendar_events_insert_own" on public.calendar_events
+  for insert with check ((select auth.uid()) = user_id);
+
+drop policy if exists "calendar_events_update_own" on public.calendar_events;
+create policy "calendar_events_update_own" on public.calendar_events
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+drop policy if exists "calendar_events_delete_own" on public.calendar_events;
+create policy "calendar_events_delete_own" on public.calendar_events
+  for delete using ((select auth.uid()) = user_id);

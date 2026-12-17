@@ -20,7 +20,7 @@ const SHORTCUT_GROUPS: Array<{
     title: 'Điều hướng & Command Palette',
     items: [
       { keys: ['Ctrl', 'K'], label: 'Mở Quick Capture, tìm kiếm toàn cục & chạy lệnh' },
-      { keys: ['1', '–', '6'], label: 'Chuyển nhanh 6 tab chính của bố cục hiện tại' },
+      { keys: ['1', '–', '7'], label: 'Chuyển nhanh 7 tab chính (bao gồm Lịch)' },
       { keys: ['?'], label: 'Mở bảng phím tắt nhanh này' },
     ],
   },

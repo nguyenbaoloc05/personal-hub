@@ -426,6 +426,64 @@
 }
 
 /* ============================================================================
+   Adaptive Calendar Event Chips (5 Categories, Light & Dark Safe)
+   ============================================================================ */
+.cal-ev-study {
+  background-color: rgba(99, 102, 241, 0.13);
+  border-color: rgba(99, 102, 241, 0.35);
+  color: #3730a3;
+}
+.dark .cal-ev-study {
+  background-color: rgba(129, 140, 248, 0.2);
+  border-color: rgba(129, 140, 248, 0.42);
+  color: #e0e7ff;
+}
+
+.cal-ev-work {
+  background-color: rgba(16, 185, 129, 0.13);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #065f46;
+}
+.dark .cal-ev-work {
+  background-color: rgba(52, 211, 153, 0.18);
+  border-color: rgba(52, 211, 153, 0.42);
+  color: #d1fae5;
+}
+
+.cal-ev-project {
+  background-color: rgba(139, 92, 246, 0.13);
+  border-color: rgba(139, 92, 246, 0.35);
+  color: #5b21b6;
+}
+.dark .cal-ev-project {
+  background-color: rgba(167, 139, 250, 0.2);
+  border-color: rgba(167, 139, 250, 0.42);
+  color: #ede9fe;
+}
+
+.cal-ev-sport {
+  background-color: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: #92400e;
+}
+.dark .cal-ev-sport {
+  background-color: rgba(251, 191, 36, 0.18);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fef3c7;
+}
+
+.cal-ev-personal {
+  background-color: rgba(244, 63, 94, 0.12);
+  border-color: rgba(244, 63, 94, 0.34);
+  color: #9f1239;
+}
+.dark .cal-ev-personal {
+  background-color: rgba(251, 113, 133, 0.18);
+  border-color: rgba(251, 113, 133, 0.42);
+  color: #ffe4e6;
+}
+
+/* ============================================================================
    Subtle Modal & Popover Motion
    ============================================================================ */
 @keyframes overlay-fade-in {

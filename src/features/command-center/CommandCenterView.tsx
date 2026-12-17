@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { EmptyState } from '@/components/ui/empty-state'
 import type {
+  CalendarEvent,
   Course,
   NavTab,
   PomodoroSession,
@@ -39,6 +40,7 @@ interface CommandCenterViewProps {
   courses: Course[]
   sessions: PomodoroSession[]
   timeBlocks: TimeBlock[]
+  calendarEvents: CalendarEvent[]
   scratchpadNotes: ScratchpadNote[]
   onNavigate: (tab: NavTab) => void
   onOpenQuickCapture: () => void
@@ -50,6 +52,7 @@ export function CommandCenterView({
   courses,
   sessions,
   timeBlocks,
+  calendarEvents,
   scratchpadNotes,
   onNavigate,
   onOpenQuickCapture,
@@ -92,6 +95,7 @@ export function CommandCenterView({
       {/* 1. Now & Next HUD */}
       <NowNextHud
         timeBlocks={timeBlocks}
+        calendarEvents={calendarEvents}
         isFocusLocked={isFocusLocked}
         todayFocusMinutes={todayFocusMinutes}
       />

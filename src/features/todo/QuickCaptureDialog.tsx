@@ -158,11 +158,22 @@ export function QuickCaptureDialog({
       {
         id: 'nav-dashboard',
         group: 'Điều hướng & Lệnh nhanh',
-        label: 'Đi tới Command Center (HUD & Dock)',
-        keywords: 'dashboard command center hud dock scratchpad home',
+        label: 'Đi tới Tổng quan (HUD & Truy cập nhanh)',
+        keywords: 'dashboard command center hud dock scratchpad home tong quan',
         icon: Terminal,
         action: () => {
           onNavigate('dashboard')
+          onOpenChange(false)
+        },
+      },
+      {
+        id: 'nav-calendar',
+        group: 'Điều hướng & Lệnh nhanh',
+        label: 'Đi tới Lịch (Calendar & Nhắc nhở)',
+        keywords: 'calendar lich su kien event reminder nhac nho tuan thang',
+        icon: Calendar,
+        action: () => {
+          onNavigate('calendar')
           onOpenChange(false)
         },
       },

@@ -24,7 +24,14 @@ import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
 import { FocusModeOverlay } from '@/features/pomodoro/FocusModeOverlay'
 import { CommandCenterView } from '@/features/command-center/CommandCenterView'
 import { CleanDashboardView } from '@/features/command-center/CleanDashboardView'
+import {
+  ReminderBannerStack,
+  useCalendarReminderEngine,
+} from '@/features/calendar/ReminderEngine'
 
+const CalendarView = React.lazy(() =>
+  import('@/features/calendar/CalendarView').then((m) => ({ default: m.CalendarView })),
+)
 const TodoView = React.lazy(() =>
   import('@/features/todo/TodoView').then((m) => ({ default: m.TodoView })),
 )
@@ -59,6 +66,7 @@ function AuthenticatedWorkspace() {
     sessions,
     timeBlocks,
     scratchpadNotes,
+    calendarEvents,
     aiTools,
     settings,
     loading,
@@ -77,6 +85,7 @@ function AuthenticatedWorkspace() {
 
   const layoutMode = settings.layoutMode
   const pomodoro = usePomodoro()
+  const reminderEngine = useCalendarReminderEngine(calendarEvents, settings.soundEnabled)
   const todayKey = getTodayKey()
 
   // Keep activeTab valid whenever user toggles between Clean Mode and Command Center
@@ -257,6 +266,7 @@ function AuthenticatedWorkspace() {
                 courses={courses}
                 sessions={sessions}
                 timeBlocks={timeBlocks}
+                calendarEvents={calendarEvents}
                 onOpenQuickCapture={() => setQuickCaptureOpen(true)}
                 onStartPomodoroForTask={handleStartPomodoroForTask}
               />
@@ -266,12 +276,20 @@ function AuthenticatedWorkspace() {
                 courses={courses}
                 sessions={sessions}
                 timeBlocks={timeBlocks}
+                calendarEvents={calendarEvents}
                 scratchpadNotes={scratchpadNotes}
                 onNavigate={setActiveTab}
                 onOpenQuickCapture={() => setQuickCaptureOpen(true)}
                 onStartPomodoroForTask={handleStartPomodoroForTask}
               />
             ))}
+
+          {activeTab === 'calendar' && (
+            <CalendarView
+              events={calendarEvents}
+              onTriggerTestReminder={reminderEngine.triggerTestReminder}
+            />
+          )}
 
           {activeTab === 'todo' && (
             <TodoView
@@ -343,6 +361,12 @@ function AuthenticatedWorkspace() {
       <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
 
       <AvatarPickerDialog open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen} />
+
+      <ReminderBannerStack
+        alerts={reminderEngine.alerts}
+        onDismiss={reminderEngine.dismissAlert}
+        onSnooze5m={reminderEngine.snoozeAlert5m}
+      />
 
       <FocusModeOverlay />
     </AppShell>

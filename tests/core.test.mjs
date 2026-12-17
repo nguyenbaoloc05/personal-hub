@@ -40,8 +40,10 @@ const { buildCombinedPrompt, estimatePromptStats, formatCooldownCountdown } = aw
   '@/features/ai-workbench/tokenUtils'
 )
 const { computeDeskTelemetry } = await import('@/features/analytics/telemetryUtils')
-const { resolveNowAndNext, getBlockStatus, parseHHMMToMinutes, minutesToHHMM } = await import(
-  '@/features/command-center/timeBlockUtils'
+const { resolveNowAndNext, resolveMergedNowAndNext, getBlockStatus, parseHHMMToMinutes, minutesToHHMM } =
+  await import('@/features/command-center/timeBlockUtils')
+const { expandCalendarEventsForRange, layoutDayTimedOccurrences } = await import(
+  '@/features/calendar/calendarUtils'
 )
 const { parseAndValidateBackup } = await import('@/db/backup')
 const { computeCourseProgress } = await import('@/features/study/courseUtils')
@@ -277,4 +279,107 @@ test('computeCourseProgress calculates auto milestone+task percentage and clamps
     [],
   )
   assert.equal(manualRes.percent, 100)
+})
+
+test('expandCalendarEventsForRange expands daily, weekly (by weekday), monthly & respects recurrenceUntil', () => {
+  const baseStart = new Date(2026, 11, 14, 9, 0, 0) // Mon 2026-12-14 09:00
+  const baseEnd = new Date(2026, 11, 14, 10, 30, 0)
+
+  const weeklyEvent = {
+    id: 'ev-weekly',
+    title: 'Lớp Cấu trúc dữ liệu',
+    description: '',
+    location: 'A2.304',
+    startAt: baseStart.toISOString(),
+    endAt: baseEnd.toISOString(),
+    allDay: false,
+    color: 'study',
+    recurrence: 'weekly',
+    recurrenceDays: [1, 3, 5], // T2, T4, T6
+    recurrenceUntil: '2026-12-20',
+    reminders: [0, 10],
+    createdAt: 1,
+    updatedAt: 1,
+  }
+
+  const rangeStart = new Date(2026, 11, 14, 0, 0, 0)
+  const rangeEnd = new Date(2026, 11, 27, 23, 59, 59)
+  const expanded = expandCalendarEventsForRange([weeklyEvent], rangeStart, rangeEnd)
+  // Mon 14, Wed 16, Fri 18 only (stopped by recurrenceUntil 2026-12-20)
+  assert.equal(expanded.length, 3)
+  assert.deepEqual(
+    expanded.map((o) => o.dateKey),
+    ['2026-12-14', '2026-12-16', '2026-12-18'],
+  )
+
+  const monthlyEvent = {
+    ...weeklyEvent,
+    id: 'ev-monthly',
+    startAt: new Date(2026, 0, 31, 8, 0, 0).toISOString(), // Jan 31
+    endAt: new Date(2026, 0, 31, 9, 0, 0).toISOString(),
+    recurrence: 'monthly',
+    recurrenceDays: [],
+    recurrenceUntil: null,
+  }
+  const febExpanded = expandCalendarEventsForRange(
+    [monthlyEvent],
+    new Date(2026, 1, 1, 0, 0, 0),
+    new Date(2026, 1, 28, 23, 59, 59),
+  )
+  // Safely clamps Jan 31 -> Feb 28 in non-leap year 2026
+  assert.equal(febExpanded.length, 1)
+  assert.equal(febExpanded[0].dateKey, '2026-02-28')
+})
+
+test('layoutDayTimedOccurrences packs overlapping events cleanly and resolveMergedNowAndNext merges calendar into HUD', () => {
+  const day = new Date(2026, 11, 17, 9, 30, 0) // Thu 2026-12-17 09:30
+  const ev1 = {
+    id: 'ev-1',
+    title: 'Họp nhóm Đồ án',
+    description: '',
+    location: 'Google Meet',
+    startAt: new Date(2026, 11, 17, 9, 0, 0).toISOString(),
+    endAt: new Date(2026, 11, 17, 10, 0, 0).toISOString(),
+    allDay: false,
+    color: 'project',
+    recurrence: 'none',
+    recurrenceDays: [],
+    recurrenceUntil: null,
+    reminders: [10],
+    createdAt: 1,
+    updatedAt: 1,
+  }
+  const ev2 = {
+    ...ev1,
+    id: 'ev-2',
+    title: 'Check-in nhanh',
+    startAt: new Date(2026, 11, 17, 9, 30, 0).toISOString(),
+    endAt: new Date(2026, 11, 17, 10, 30, 0).toISOString(),
+  }
+  const ev3 = {
+    ...ev1,
+    id: 'ev-3',
+    title: 'Học tiếng Anh',
+    startAt: new Date(2026, 11, 17, 11, 0, 0).toISOString(),
+    endAt: new Date(2026, 11, 17, 12, 0, 0).toISOString(),
+  }
+
+  const occs = expandCalendarEventsForRange(
+    [ev1, ev2, ev3],
+    new Date(2026, 11, 17, 0, 0, 0),
+    new Date(2026, 11, 17, 23, 59, 59),
+  )
+  const laidOut = layoutDayTimedOccurrences(occs, day)
+  assert.equal(laidOut.length, 3)
+  assert.equal(laidOut[0].totalCols, 2)
+  assert.equal(laidOut[1].totalCols, 2)
+  assert.notEqual(laidOut[0].col, laidOut[1].col)
+  assert.equal(laidOut[2].totalCols, 1)
+
+  const merged = resolveMergedNowAndNext([], [ev1, ev3], day)
+  assert.equal(merged.currentEntry?.source, 'calendar')
+  assert.equal(merged.currentEntry?.title, 'Họp nhóm Đồ án')
+  assert.equal(merged.currentProgressPct, 50)
+  assert.equal(merged.nextEntry?.title, 'Học tiếng Anh')
+  assert.equal(merged.minutesUntilNext, 90)
 })

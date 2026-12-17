@@ -11,6 +11,9 @@ import {
   type AiTool,
   type AppSettings,
   type BackupPayload,
+  type CalendarColor,
+  type CalendarEvent,
+  type CalendarRecurrence,
   type Course,
   type CourseColor,
   type CourseType,
@@ -28,6 +31,7 @@ import { BACKUP_SCHEMA_VERSION, type ParsedBackup } from '@/db/backup'
 import {
   clearAllSupabaseUserData,
   deleteAiToolRemote,
+  deleteCalendarEventRemote,
   deleteCourseRemote,
   deleteScratchpadRemote,
   deleteTaskRemote,
@@ -38,6 +42,7 @@ import {
   insertSessionRemote,
   seedSampleDataToSupabase,
   upsertAiToolRemote,
+  upsertCalendarEventRemote,
   upsertCourseRemote,
   upsertScratchpadRemote,
   upsertTaskRemote,
@@ -86,12 +91,27 @@ export interface AddManualSessionInput {
   courseId?: string | null
 }
 
+export interface CreateCalendarEventInput {
+  title: string
+  description?: string
+  location?: string
+  startAt: string
+  endAt: string
+  allDay?: boolean
+  color?: CalendarColor
+  recurrence?: CalendarRecurrence
+  recurrenceDays?: number[]
+  recurrenceUntil?: string | null
+  reminders?: number[]
+}
+
 interface DataContextValue {
   tasks: Task[]
   courses: Course[]
   sessions: PomodoroSession[]
   timeBlocks: TimeBlock[]
   scratchpadNotes: ScratchpadNote[]
+  calendarEvents: CalendarEvent[]
   aiTools: AiTool[]
   settings: AppSettings
   activePomodoro: ActivePomodoroState
@@ -128,6 +148,13 @@ interface DataContextValue {
   toggleScratchpadPinned: (id: string) => Promise<void>
   flushScratchpadNote: (id: string) => Promise<void>
   deleteScratchpadNote: (id: string) => Promise<void>
+  // Calendar Events
+  createCalendarEvent: (input: CreateCalendarEventInput) => Promise<CalendarEvent>
+  updateCalendarEvent: (
+    id: string,
+    patch: Partial<Omit<CalendarEvent, 'id' | 'createdAt'>>,
+  ) => Promise<void>
+  deleteCalendarEvent: (id: string) => Promise<void>
   // AI Workbench
   createAiTool: (input: { name: string; note?: string }) => Promise<AiTool>
   startAiToolCooldown: (id: string, cooldownUntil: number, cooldownLabel: string) => Promise<void>
@@ -178,6 +205,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [sessions, setSessions] = React.useState<PomodoroSession[]>([])
   const [timeBlocks, setTimeBlocks] = React.useState<TimeBlock[]>([])
   const [scratchpadNotes, setScratchpadNotes] = React.useState<ScratchpadNote[]>([])
+  const [calendarEvents, setCalendarEvents] = React.useState<CalendarEvent[]>([])
   const [aiTools, setAiTools] = React.useState<AiTool[]>([])
   const [settings, setSettings] = React.useState<AppSettings>(DEFAULT_SETTINGS)
   const [activePomodoro, setActivePomodoro] =
@@ -206,6 +234,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   timeBlocksRef.current = timeBlocks
   const notesRef = React.useRef(scratchpadNotes)
   notesRef.current = scratchpadNotes
+  const calendarEventsRef = React.useRef(calendarEvents)
+  calendarEventsRef.current = calendarEvents
   const aiToolsRef = React.useRef(aiTools)
   aiToolsRef.current = aiTools
   const settingsRef = React.useRef(settings)
@@ -247,6 +277,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         setSessions([])
         setTimeBlocks([])
         setScratchpadNotes([])
+        setCalendarEvents([])
         setAiTools([])
         setSettings(DEFAULT_SETTINGS)
         setActivePomodoro(DEFAULT_ACTIVE_POMODORO)
@@ -266,6 +297,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         setSessions(hydrated.sessions)
         setTimeBlocks(hydrated.timeBlocks)
         setScratchpadNotes(hydrated.scratchpadNotes)
+        setCalendarEvents(hydrated.calendarEvents)
         setAiTools(hydrated.aiTools)
         setSettings(hydrated.settings)
         setActivePomodoro(hydrated.activePomodoro)
@@ -748,6 +780,78 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [userId, notifySyncError],
   )
 
+  // --- Calendar Events ---
+  const createCalendarEvent = React.useCallback(
+    async (input: CreateCalendarEventInput): Promise<CalendarEvent> => {
+      if (!userId) throw new Error('Chưa đăng nhập')
+      const now = Date.now()
+      const ev: CalendarEvent = {
+        id: createId(),
+        title: input.title.trim(),
+        description: input.description?.trim() ?? '',
+        location: input.location?.trim() ?? '',
+        startAt: input.startAt,
+        endAt: input.endAt,
+        allDay: Boolean(input.allDay),
+        color: input.color ?? 'study',
+        recurrence: input.recurrence ?? 'none',
+        recurrenceDays: input.recurrenceDays ?? [],
+        recurrenceUntil: input.recurrenceUntil ?? null,
+        reminders: input.reminders ?? [10],
+        createdAt: now,
+        updatedAt: now,
+      }
+      setCalendarEvents((prev) => [...prev, ev])
+      try {
+        await upsertCalendarEventRemote(userId, ev)
+        setLastSyncedAt(Date.now())
+        notifyOtherTabs()
+      } catch (err) {
+        setCalendarEvents((prev) => prev.filter((e) => e.id !== ev.id))
+        notifySyncError(err, 'sự kiện lịch')
+        throw err
+      }
+      return ev
+    },
+    [userId, notifySyncError, notifyOtherTabs],
+  )
+
+  const updateCalendarEvent = React.useCallback(
+    async (id: string, patch: Partial<Omit<CalendarEvent, 'id' | 'createdAt'>>) => {
+      if (!userId) return
+      const existing = calendarEventsRef.current.find((e) => e.id === id)
+      if (!existing) return
+      const updated: CalendarEvent = { ...existing, ...patch, updatedAt: Date.now() }
+      setCalendarEvents((prev) => prev.map((e) => (e.id === id ? updated : e)))
+      try {
+        await upsertCalendarEventRemote(userId, updated)
+        setLastSyncedAt(Date.now())
+        notifyOtherTabs()
+      } catch (err) {
+        setCalendarEvents((prev) => prev.map((e) => (e.id === id ? existing : e)))
+        notifySyncError(err, 'sự kiện lịch')
+      }
+    },
+    [userId, notifySyncError, notifyOtherTabs],
+  )
+
+  const deleteCalendarEvent = React.useCallback(
+    async (id: string) => {
+      if (!userId) return
+      const existing = calendarEventsRef.current.find((e) => e.id === id)
+      setCalendarEvents((prev) => prev.filter((e) => e.id !== id))
+      try {
+        await deleteCalendarEventRemote(userId, id)
+        setLastSyncedAt(Date.now())
+        notifyOtherTabs()
+      } catch (err) {
+        if (existing) setCalendarEvents((prev) => [...prev, existing])
+        notifySyncError(err, 'sự kiện lịch')
+      }
+    },
+    [userId, notifySyncError, notifyOtherTabs],
+  )
+
   // --- AI Workbench ---
   const createAiTool = React.useCallback(
     async (input: { name: string; note?: string }): Promise<AiTool> => {
@@ -987,6 +1091,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         pomodoroSessions: sessionsRef.current,
         timeBlocks: timeBlocksRef.current,
         scratchpadNotes: notesRef.current,
+        calendarEvents: calendarEventsRef.current,
         aiTools: aiToolsRef.current,
         aiPromptDraft: draftRef.current,
         settings: settingsRef.current,
@@ -1042,6 +1147,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       sessions,
       timeBlocks,
       scratchpadNotes,
+      calendarEvents,
       aiTools,
       settings,
       activePomodoro,
@@ -1071,6 +1177,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       toggleScratchpadPinned,
       flushScratchpadNote,
       deleteScratchpadNote,
+      createCalendarEvent,
+      updateCalendarEvent,
+      deleteCalendarEvent,
       createAiTool,
       startAiToolCooldown,
       setAiToolStatus,
@@ -1093,6 +1202,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       sessions,
       timeBlocks,
       scratchpadNotes,
+      calendarEvents,
       aiTools,
       settings,
       activePomodoro,
@@ -1122,6 +1232,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       toggleScratchpadPinned,
       flushScratchpadNote,
       deleteScratchpadNote,
+      createCalendarEvent,
+      updateCalendarEvent,
+      deleteCalendarEvent,
       createAiTool,
       startAiToolCooldown,
       setAiToolStatus,

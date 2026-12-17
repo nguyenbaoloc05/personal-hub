@@ -30,6 +30,7 @@ export type LayoutMode = 'clean' | 'command-center'
 
 export type NavTab =
   | 'dashboard'
+  | 'calendar'
   | 'todo'
   | 'pomodoro'
   | 'study'
@@ -38,6 +39,12 @@ export type NavTab =
   | 'scratchpad'
   | 'settings'
 export type AiToolStatus = 'ready' | 'low' | 'cooldown'
+
+export const CALENDAR_COLORS = ['study', 'work', 'project', 'sport', 'personal'] as const
+export type CalendarColor = (typeof CALENDAR_COLORS)[number]
+
+export const CALENDAR_RECURRENCES = ['none', 'daily', 'weekly', 'monthly'] as const
+export type CalendarRecurrence = (typeof CALENDAR_RECURRENCES)[number]
 
 export function normalizeThemeMode(raw: unknown): ThemeMode {
   if (raw === 'engineer-dark' || raw === 'dark') return 'engineer-dark'
@@ -159,6 +166,23 @@ export interface ScratchpadNote {
   updatedAt: number
 }
 
+export interface CalendarEvent {
+  id: string
+  title: string
+  description: string
+  location: string
+  startAt: string // ISO timestamptz
+  endAt: string // ISO timestamptz
+  allDay: boolean
+  color: CalendarColor
+  recurrence: CalendarRecurrence
+  recurrenceDays: number[] // JS weekday: 0=CN, 1=T2..6=T7
+  recurrenceUntil: string | null // YYYY-MM-DD
+  reminders: number[] // minutes before startAt, e.g. [0, 10, 30]
+  createdAt: number
+  updatedAt: number
+}
+
 export interface AiTool {
   id: string
   name: string
@@ -191,6 +215,7 @@ export interface BackupPayload {
     pomodoroSessions: PomodoroSession[]
     timeBlocks?: TimeBlock[]
     scratchpadNotes?: ScratchpadNote[]
+    calendarEvents?: CalendarEvent[]
     aiTools?: AiTool[]
     aiPromptDraft?: AiPromptDraft
     settings?: AppSettings
