@@ -66,6 +66,13 @@ function sanitizeTask(raw: unknown): Task | null {
       typeof raw.completedPomodoros === 'number' && Number.isFinite(raw.completedPomodoros)
         ? Math.max(0, Math.floor(raw.completedPomodoros))
         : 0,
+    estimatedMinutes:
+      typeof raw.estimatedMinutes === 'number' &&
+      Number.isFinite(raw.estimatedMinutes) &&
+      raw.estimatedMinutes >= 5 &&
+      raw.estimatedMinutes <= 480
+        ? Math.round(raw.estimatedMinutes)
+        : null,
     createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : now,
     updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : now,
   }
@@ -359,6 +366,10 @@ export function parseAndValidateBackup(jsonText: string): ParsedBackup {
               url: String(l.url),
             }))
         : DEFAULT_SETTINGS.breakLinks,
+      onboardingCompleted:
+        typeof data.settings.onboardingCompleted === 'boolean'
+          ? data.settings.onboardingCompleted
+          : true,
     }
   }
 

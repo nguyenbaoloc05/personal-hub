@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Plus, Trash2, Calendar, Inbox } from 'lucide-react'
+import { Plus, Trash2, Calendar, Clock, Inbox } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -60,6 +60,7 @@ export function TaskEditorDialog({
   const [category, setCategory] = React.useState<TaskCategory>('Học tập')
   const [priority, setPriority] = React.useState<TaskPriority>('P2')
   const [dueDate, setDueDate] = React.useState<string>('')
+  const [estimatedMinutes, setEstimatedMinutes] = React.useState<string>('')
   const [courseId, setCourseId] = React.useState<string>(NONE_COURSE)
   const [subtasks, setSubtasks] = React.useState<Subtask[]>([])
   const [newSubtaskTitle, setNewSubtaskTitle] = React.useState('')
@@ -73,6 +74,7 @@ export function TaskEditorDialog({
       setCategory(task.category)
       setPriority(task.priority)
       setDueDate(task.dueDate ?? '')
+      setEstimatedMinutes(task.estimatedMinutes ? String(task.estimatedMinutes) : '')
       setCourseId(task.courseId ?? NONE_COURSE)
       setSubtasks(task.subtasks)
     } else {
@@ -81,6 +83,7 @@ export function TaskEditorDialog({
       setCategory(defaultCourseId ? 'Học tập' : 'Học tập')
       setPriority('P2')
       setDueDate(defaultDueDate ?? '')
+      setEstimatedMinutes('')
       setCourseId(defaultCourseId ?? NONE_COURSE)
       setSubtasks([])
     }
@@ -106,6 +109,12 @@ export function TaskEditorDialog({
 
     setSaving(true)
     try {
+      const parsedEst = estimatedMinutes.trim() ? Number(estimatedMinutes) : null
+      const cleanEst =
+        parsedEst !== null && Number.isFinite(parsedEst) && parsedEst >= 5
+          ? Math.min(480, Math.round(parsedEst))
+          : null
+
       const payload = {
         title: trimmedTitle,
         notes: notes.trim(),
@@ -114,6 +123,7 @@ export function TaskEditorDialog({
         dueDate: dueDate || null,
         courseId: courseId === NONE_COURSE ? null : courseId,
         subtasks: finalSubtasks,
+        estimatedMinutes: cleanEst,
       }
 
       if (task) {
@@ -251,6 +261,48 @@ export function TaskEditorDialog({
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="task-est-mins" className="flex items-center gap-1.5">
+              <Clock className="size-3.5 text-muted-foreground" />
+              Thời lượng dự kiến (phút — dùng cho Tự xếp lịch, mặc định 45p)
+            </Label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Input
+                id="task-est-mins"
+                type="number"
+                min={5}
+                max={480}
+                value={estimatedMinutes}
+                onChange={(e) => setEstimatedMinutes(e.target.value)}
+                placeholder="45"
+                className="h-8 w-24 font-mono text-xs"
+              />
+              {[25, 45, 60, 90, 120].map((m) => (
+                <Button
+                  key={m}
+                  type="button"
+                  size="sm"
+                  variant={estimatedMinutes === String(m) ? 'default' : 'outline'}
+                  className="h-7 px-2 font-mono text-[11px]"
+                  onClick={() => setEstimatedMinutes(String(m))}
+                >
+                  {m}p
+                </Button>
+              ))}
+              {estimatedMinutes && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-[11px] text-muted-foreground"
+                  onClick={() => setEstimatedMinutes('')}
+                >
+                  Mặc định
+                </Button>
+              )}
             </div>
           </div>
 

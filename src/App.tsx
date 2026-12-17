@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { AlertCircle, RefreshCw } from 'lucide-react'
+import { AlertCircle, RefreshCw, WifiOff } from 'lucide-react'
 import type { LayoutMode, NavTab, Task, ThemeMode } from '@/db/types'
 import {
   AppShell,
@@ -28,9 +28,14 @@ import {
   ReminderBannerStack,
   useCalendarReminderEngine,
 } from '@/features/calendar/ReminderEngine'
+import { OnboardingModal } from '@/features/onboarding/OnboardingModal'
+import { WeeklyWrappedDialog } from '@/features/analytics/WeeklyWrappedDialog'
 
 const CalendarView = React.lazy(() =>
   import('@/features/calendar/CalendarView').then((m) => ({ default: m.CalendarView })),
+)
+const CollabView = React.lazy(() =>
+  import('@/features/collab/CollabView').then((m) => ({ default: m.CollabView })),
 )
 const TodoView = React.lazy(() =>
   import('@/features/todo/TodoView').then((m) => ({ default: m.TodoView })),
@@ -81,6 +86,7 @@ function AuthenticatedWorkspace() {
     aiTools,
     settings,
     loading,
+    hasHydratedRemote,
     isOnline,
     isSyncing,
     syncError,
@@ -93,6 +99,7 @@ function AuthenticatedWorkspace() {
   const [quickCaptureOpen, setQuickCaptureOpen] = React.useState(false)
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false)
   const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false)
+  const [weeklyWrappedOpen, setWeeklyWrappedOpen] = React.useState(false)
 
   // Listen for Service Worker notification clicks while the app is already open
   React.useEffect(() => {
@@ -231,6 +238,11 @@ function AuthenticatedWorkspace() {
     setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro')
   }
 
+  const handleStartCustomPomodoro = (minutes: number) => {
+    void pomodoro.startCustomFocus(minutes)
+    setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro')
+  }
+
   const handleLayoutModeChange = (nextMode: LayoutMode) => {
     void patchSettings({ layoutMode: nextMode })
   }
@@ -273,6 +285,31 @@ function AuthenticatedWorkspace() {
       isSyncing={isSyncing}
       miniTimer={miniTimer}
     >
+      {!isOnline && (
+        <div
+          data-testid="offline-banner"
+          role="status"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/[0.08] px-4 py-2.5 text-xs text-amber-700 dark:text-amber-300"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <WifiOff className="size-3.5 shrink-0" />
+            <span className="leading-snug">
+              Mất kết nối Internet — bạn vẫn có thể xem dữ liệu hiện tại, hệ thống sẽ tự đồng bộ khi có mạng lại.
+            </span>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void refreshData(true)}
+            className="h-7 gap-1 px-2.5 text-xs shrink-0"
+          >
+            <RefreshCw className="size-3" />
+            Thử lại
+          </Button>
+        </div>
+      )}
+
       {syncError && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">
           <div className="flex items-start gap-2 min-w-0">
@@ -307,6 +344,7 @@ function AuthenticatedWorkspace() {
                 timeBlocks={timeBlocks}
                 calendarEvents={calendarEvents}
                 onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+                onOpenWeeklyWrapped={() => setWeeklyWrappedOpen(true)}
                 onStartPomodoroForTask={handleStartPomodoroForTask}
               />
             ) : (
@@ -319,6 +357,7 @@ function AuthenticatedWorkspace() {
                 scratchpadNotes={scratchpadNotes}
                 onNavigate={setActiveTab}
                 onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+                onOpenWeeklyWrapped={() => setWeeklyWrappedOpen(true)}
                 onStartPomodoroForTask={handleStartPomodoroForTask}
               />
             ))}
@@ -329,6 +368,8 @@ function AuthenticatedWorkspace() {
               onTriggerTestReminder={reminderEngine.triggerTestReminder}
             />
           )}
+
+          {activeTab === 'collab' && <CollabView />}
 
           {activeTab === 'todo' && (
             <TodoView
@@ -394,12 +435,27 @@ function AuthenticatedWorkspace() {
         }}
         onOpenFocusMode={() => void pomodoro.setFocusMode(true)}
         onStartPomodoroForTask={handleStartPomodoroForTask}
+        onStartCustomPomodoro={handleStartCustomPomodoro}
+        onOpenWeeklyWrapped={() => setWeeklyWrappedOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
       />
 
       <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
 
       <AvatarPickerDialog open={avatarPickerOpen} onOpenChange={setAvatarPickerOpen} />
+
+      <WeeklyWrappedDialog
+        open={weeklyWrappedOpen}
+        onOpenChange={setWeeklyWrappedOpen}
+        sessions={sessions}
+        tasks={tasks}
+        courses={courses}
+      />
+
+      <OnboardingModal
+        open={hasHydratedRemote && !loading && !settings.onboardingCompleted}
+        username={username}
+      />
 
       <ReminderBannerStack
         alerts={reminderEngine.alerts}

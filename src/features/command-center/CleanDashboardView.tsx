@@ -58,6 +58,7 @@ interface CleanDashboardViewProps {
   timeBlocks: TimeBlock[]
   calendarEvents: CalendarEvent[]
   onOpenQuickCapture: () => void
+  onOpenWeeklyWrapped?: () => void
   onStartPomodoroForTask: (task: Task) => void
 }
 
@@ -82,6 +83,7 @@ export function CleanDashboardView({
   timeBlocks,
   calendarEvents,
   onOpenQuickCapture,
+  onOpenWeeklyWrapped,
   onStartPomodoroForTask,
 }: CleanDashboardViewProps) {
   const { toast } = useToast()
@@ -138,7 +140,7 @@ export function CleanDashboardView({
   return (
     <div data-testid="clean-mode-dashboard" className="mx-auto max-w-5xl space-y-6">
       {/* 0. Daily Focus Briefing */}
-      <DailyBriefingBar />
+      <DailyBriefingBar onOpenWeeklyWrapped={onOpenWeeklyWrapped} />
 
       {/* 1. Spacious Now & Next HUD */}
       <NowNextHud

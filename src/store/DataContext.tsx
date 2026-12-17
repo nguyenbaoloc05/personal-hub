@@ -61,6 +61,7 @@ export interface CreateTaskInput {
   dueDate?: string | null
   courseId?: string | null
   subtasks?: Subtask[]
+  estimatedMinutes?: number | null
 }
 
 export interface CreateCourseInput {
@@ -117,6 +118,7 @@ interface DataContextValue {
   activePomodoro: ActivePomodoroState
   aiPromptDraft: AiPromptDraft
   loading: boolean
+  hasHydratedRemote: boolean
   isOnline: boolean
   isSyncing: boolean
   lastSyncedAt: number | null
@@ -213,6 +215,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [aiPromptDraft, setAiPromptDraft] =
     React.useState<AiPromptDraft>(DEFAULT_AI_PROMPT_DRAFT)
   const [loading, setLoading] = React.useState<boolean>(false)
+  const [hasHydratedRemote, setHasHydratedRemote] = React.useState<boolean>(false)
   const [isOnline, setIsOnline] = React.useState<boolean>(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine,
   )
@@ -245,6 +248,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const noteDebounceTimersRef = React.useRef<Map<string, number>>(new Map())
   const pendingNotesRef = React.useRef<Map<string, ScratchpadNote>>(new Map())
+  const scratchpadSnapshotsRef = React.useRef<Map<string, ScratchpadNote | null>>(new Map())
   const draftDebounceRef = React.useRef<number | null>(null)
   const pendingDraftRef = React.useRef<AiPromptDraft | null>(null)
 
@@ -284,6 +288,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         setAiPromptDraft(DEFAULT_AI_PROMPT_DRAFT)
         setSyncError(null)
         setLastSyncedAt(null)
+        setHasHydratedRemote(false)
         return
       }
 
@@ -304,6 +309,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         setAiPromptDraft(hydrated.aiPromptDraft)
         syncThemeFromRemote(hydrated.settings.theme)
         setLastSyncedAt(Date.now())
+        setHasHydratedRemote(true)
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Không thể tải dữ liệu từ Supabase.'
         setSyncError(msg)
@@ -323,6 +329,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true)
+      toast({
+        title: 'Đã kết nối lại Internet',
+        description: 'Đang đồng bộ dữ liệu mới nhất với Supabase.',
+        variant: 'success',
+      })
       if (userId) void refreshData(true)
     }
     const handleOffline = () => {
@@ -421,6 +432,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         subtasks: input.subtasks ?? [],
         courseId: input.courseId ?? null,
         completedPomodoros: 0,
+        estimatedMinutes:
+          typeof input.estimatedMinutes === 'number' &&
+          Number.isFinite(input.estimatedMinutes) &&
+          input.estimatedMinutes >= 5
+            ? Math.min(480, Math.round(input.estimatedMinutes))
+            : null,
         createdAt: now,
         updatedAt: now,
       }
@@ -685,7 +702,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [userId, notifySyncError],
   )
 
-  // --- Scratchpad (optimistic + debounced sync + explicit flush) ---
+  // --- Scratchpad (optimistic + snapshot rollback + debounced sync + explicit flush) ---
+  const rollbackScratchpadNote = React.useCallback((id: string) => {
+    if (!scratchpadSnapshotsRef.current.has(id)) return
+    const snapshot = scratchpadSnapshotsRef.current.get(id) ?? null
+    scratchpadSnapshotsRef.current.delete(id)
+    setScratchpadNotes((prev) => {
+      if (snapshot === null) return prev.filter((n) => n.id !== id)
+      const exists = prev.some((n) => n.id === id)
+      return exists ? prev.map((n) => (n.id === id ? snapshot : n)) : [snapshot, ...prev]
+    })
+  }, [])
+
   const flushScratchpadNote = React.useCallback(
     async (id: string) => {
       if (!userId) return
@@ -699,16 +727,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       pendingNotesRef.current.delete(id)
       try {
         await upsertScratchpadRemote(userId, pending)
+        scratchpadSnapshotsRef.current.delete(id)
+        setLastSyncedAt(Date.now())
+        notifyOtherTabs()
       } catch (err) {
+        rollbackScratchpadNote(id)
         notifySyncError(err, 'ghi chú Scratchpad')
       }
     },
-    [userId, notifySyncError],
+    [userId, notifySyncError, notifyOtherTabs, rollbackScratchpadNote],
   )
 
   const upsertScratchpadNote = React.useCallback(
     (note: ScratchpadNote, immediate = false) => {
       if (!userId) return
+      if (!scratchpadSnapshotsRef.current.has(note.id)) {
+        const existing = notesRef.current.find((n) => n.id === note.id) ?? null
+        scratchpadSnapshotsRef.current.set(note.id, existing)
+      }
+
       setScratchpadNotes((prev) => {
         const exists = prev.some((n) => n.id === note.id)
         return exists ? prev.map((n) => (n.id === note.id ? note : n)) : [note, ...prev]
@@ -721,9 +758,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (immediate) {
         noteDebounceTimersRef.current.delete(note.id)
         pendingNotesRef.current.delete(note.id)
-        void upsertScratchpadRemote(userId, note).catch((err) =>
-          notifySyncError(err, 'ghi chú Scratchpad'),
-        )
+        void upsertScratchpadRemote(userId, note)
+          .then(() => {
+            scratchpadSnapshotsRef.current.delete(note.id)
+            setLastSyncedAt(Date.now())
+            notifyOtherTabs()
+          })
+          .catch((err) => {
+            rollbackScratchpadNote(note.id)
+            notifySyncError(err, 'ghi chú Scratchpad')
+          })
         return
       }
 
@@ -732,7 +776,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }, 380)
       noteDebounceTimersRef.current.set(note.id, timer)
     },
-    [userId, flushScratchpadNote, notifySyncError],
+    [userId, flushScratchpadNote, notifySyncError, notifyOtherTabs, rollbackScratchpadNote],
   )
 
   const toggleScratchpadPinned = React.useCallback(
@@ -1153,6 +1197,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       activePomodoro,
       aiPromptDraft,
       loading,
+      hasHydratedRemote,
       isOnline,
       isSyncing,
       lastSyncedAt,
@@ -1208,6 +1253,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       activePomodoro,
       aiPromptDraft,
       loading,
+      hasHydratedRemote,
       isOnline,
       isSyncing,
       lastSyncedAt,

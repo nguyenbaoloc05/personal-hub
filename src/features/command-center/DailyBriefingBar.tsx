@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { AlertTriangle, CheckCircle2, Cpu, Flame, Sun, Sunset, Moon } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Cpu, Flame, Sparkles, Sun, Sunset, Moon } from 'lucide-react'
 import type { NavTab } from '@/db/types'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useData } from '@/store/DataContext'
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 
 interface DailyBriefingBarProps {
   onNavigate?: (tab: NavTab) => void
+  onOpenWeeklyWrapped?: () => void
 }
 
 function getGreetingInfo(hour: number) {
@@ -17,11 +18,13 @@ function getGreetingInfo(hour: number) {
   return { text: 'Chào buổi tối', icon: Moon }
 }
 
-export function DailyBriefingBar({ onNavigate }: DailyBriefingBarProps) {
+export function DailyBriefingBar({ onNavigate, onOpenWeeklyWrapped }: DailyBriefingBarProps) {
   const { username } = useAuth()
   const { tasks, sessions, aiTools, settings } = useData()
   const todayKey = getTodayKey()
-  const greeting = getGreetingInfo(new Date().getHours())
+  const nowDate = new Date()
+  const isWeekend = nowDate.getDay() === 0 || nowDate.getDay() === 6
+  const greeting = getGreetingInfo(nowDate.getHours())
   const GreetingIcon = greeting.icon
 
   const stats = React.useMemo(() => {
@@ -79,6 +82,17 @@ export function DailyBriefingBar({ onNavigate }: DailyBriefingBarProps) {
 
       {/* Crisp Signal Pills */}
       <div className="flex flex-wrap items-center gap-2 shrink-0">
+        {isWeekend && onOpenWeeklyWrapped && (
+          <button
+            type="button"
+            onClick={onOpenWeeklyWrapped}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/12 px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/20 cursor-pointer"
+          >
+            <Sparkles className="size-3" />
+            <span>Tổng kết tuần</span>
+          </button>
+        )}
+
         {stats.overdue > 0 ? (
           <button
             type="button"

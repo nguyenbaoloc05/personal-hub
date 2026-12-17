@@ -35,12 +35,13 @@ export type NavTab =
   | 'pomodoro'
   | 'study'
   | 'telemetry'
+  | 'collab'
   | 'ai'
   | 'scratchpad'
   | 'settings'
 export type AiToolStatus = 'ready' | 'low' | 'cooldown'
 
-export const CALENDAR_COLORS = ['study', 'work', 'project', 'sport', 'personal'] as const
+export const CALENDAR_COLORS = ['study', 'work', 'project', 'sport', 'personal', 'auto'] as const
 export type CalendarColor = (typeof CALENDAR_COLORS)[number]
 
 export const CALENDAR_RECURRENCES = ['none', 'daily', 'weekly', 'monthly'] as const
@@ -78,6 +79,7 @@ export interface Task {
   subtasks: Subtask[]
   courseId: string | null
   completedPomodoros: number
+  estimatedMinutes?: number | null
   createdAt: number
   updatedAt: number
 }
@@ -133,6 +135,7 @@ export interface AppSettings {
   dailyFocusGoalMinutes: number
   workLinks: LaunchLink[]
   breakLinks: LaunchLink[]
+  onboardingCompleted: boolean
 }
 
 export interface ActivePomodoroState {
@@ -200,6 +203,60 @@ export interface AiPromptDraft {
   updatedAt: number
 }
 
+export interface UserProfileLite {
+  id: string
+  username: string
+  avatarUrl: string | null
+}
+
+export interface StudyRoom {
+  id: string
+  code: string
+  name: string
+  createdBy: string
+  createdAt: number
+}
+
+export interface StudyRoomLeaderboardEntry {
+  userId: string
+  username: string
+  avatarUrl: string | null
+  joinedAt: number
+  minutes7d: number
+  sessions7d: number
+}
+
+export interface TeamProject {
+  id: string
+  name: string
+  description: string
+  createdBy: string
+  createdAt: number
+}
+
+export interface TeamProjectMember {
+  userId: string
+  username: string
+  avatarUrl: string | null
+  role: 'owner' | 'member'
+  joinedAt: number
+}
+
+export type TeamTaskStatus = 'todo' | 'doing' | 'done'
+
+export interface TeamTask {
+  id: string
+  projectId: string
+  title: string
+  status: TeamTaskStatus
+  priority: TaskPriority
+  assigneeId: string | null
+  dueDate: string | null
+  createdBy: string
+  createdAt: number
+  updatedAt: number
+}
+
 export interface AppStateEntry {
   key: string
   value: unknown
@@ -230,6 +287,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   focusMinutes: 25,
   breakMinutes: 5,
   dailyFocusGoalMinutes: 60,
+  onboardingCompleted: true,
   workLinks: [
     {
       id: 'blackboard',

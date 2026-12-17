@@ -1,9 +1,10 @@
 import * as React from 'react'
-import { ArrowRight, Calendar, CalendarClock, Plus, Radio, SlidersHorizontal } from 'lucide-react'
+import { ArrowRight, Calendar, CalendarClock, Plus, Radio, SlidersHorizontal, Wand2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import type { CalendarEvent, TimeBlock } from '@/db/types'
+import { useData } from '@/store/DataContext'
 import {
   formatClockSeconds,
   formatFullDateVi,
@@ -15,6 +16,7 @@ import {
 } from './timeBlockUtils'
 import { TimeBlockDialog, type TimeBlockQuickPreset } from './TimeBlockDialog'
 import { CalendarEventDialog } from '@/features/calendar/CalendarEventDialog'
+import { AutoScheduleDialog } from '@/features/calendar/AutoScheduleDialog'
 import { cn } from '@/lib/utils'
 
 interface NowNextHudProps {
@@ -30,8 +32,10 @@ export function NowNextHud({
   isFocusLocked,
   todayFocusMinutes,
 }: NowNextHudProps) {
+  const { tasks } = useData()
   const [now, setNow] = React.useState(() => new Date())
   const [dialogOpen, setDialogOpen] = React.useState(false)
+  const [autoScheduleOpen, setAutoScheduleOpen] = React.useState(false)
   const [editingBlock, setEditingBlock] = React.useState<TimeBlock | null>(null)
   const [quickPreset, setQuickPreset] = React.useState<TimeBlockQuickPreset>(null)
   const [editingCalendarEvent, setEditingCalendarEvent] = React.useState<CalendarEvent | null>(null)
@@ -114,6 +118,19 @@ export function NowNextHud({
             Tập trung hôm nay:
             <strong className="ml-1 font-mono text-foreground">{todayFocusMinutes}p</strong>
           </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setAutoScheduleOpen(true)}
+            data-testid="hud-auto-schedule-btn"
+            className="h-7 gap-1 px-2 text-xs text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 hover:text-cyan-700 dark:hover:text-cyan-300"
+            title="Tự động xếp task chưa xong vào khoảng trống hôm nay"
+          >
+            <Wand2 className="size-3" />
+            <span className="hidden sm:inline">Tự xếp lịch hôm nay</span>
+            <span className="sm:hidden">Xếp lịch</span>
+          </Button>
           <Button
             type="button"
             size="sm"
@@ -350,6 +367,14 @@ export function NowNextHud({
           if (!open) setEditingCalendarEvent(null)
         }}
         event={editingCalendarEvent}
+      />
+
+      <AutoScheduleDialog
+        open={autoScheduleOpen}
+        onOpenChange={setAutoScheduleOpen}
+        tasks={tasks}
+        calendarEvents={calendarEvents}
+        timeBlocks={timeBlocks}
       />
     </section>
   )

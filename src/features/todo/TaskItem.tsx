@@ -3,6 +3,7 @@ import {
   Calendar,
   ChevronDown,
   ChevronRight,
+  Clock,
   ListChecks,
   Pencil,
   Plus,
@@ -172,6 +173,17 @@ export function TaskItem({
               >
                 <Timer className="size-3" />
                 {task.completedPomodoros} phiên
+              </Badge>
+            )}
+
+            {task.estimatedMinutes && (
+              <Badge
+                variant="outline"
+                className="gap-1 font-mono text-[10.5px] text-muted-foreground tabular-nums"
+                title={`Thời lượng dự kiến: ${task.estimatedMinutes} phút`}
+              >
+                <Clock className="size-2.5" />
+                ~{task.estimatedMinutes}p
               </Badge>
             )}
 

@@ -14,6 +14,7 @@ import {
   Repeat,
   Smartphone,
   Sparkles,
+  Wand2,
 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,7 @@ import {
   type DevicePushStatus,
 } from '@/lib/pushNotifications'
 import { useAuth } from '@/features/auth/AuthContext'
+import { useData } from '@/store/DataContext'
 import { useToast } from '@/components/ui/toast'
 import {
   CALENDAR_COLOR_META,
@@ -47,6 +49,7 @@ import {
   type CalendarOccurrence,
 } from './calendarUtils'
 import { CalendarEventDialog, type CalendarSlotPrefill } from './CalendarEventDialog'
+import { AutoScheduleDialog } from './AutoScheduleDialog'
 import { cn } from '@/lib/utils'
 
 export type CalendarViewMode = 'week' | 'month' | 'agenda'
@@ -67,6 +70,7 @@ function readDefaultViewMode(): CalendarViewMode {
 
 export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProps) {
   const { user } = useAuth()
+  const { tasks, timeBlocks } = useData()
   const { toast } = useToast()
   const [viewMode, setViewMode] = React.useState<CalendarViewMode>(() => readDefaultViewMode())
   const [anchorDate, setAnchorDate] = React.useState<Date>(() => new Date())
@@ -77,6 +81,7 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
   const [pushStatus, setPushStatus] = React.useState<DevicePushStatus | null>(null)
   const [pushBusy, setPushBusy] = React.useState(false)
   const [testPushBusy, setTestPushBusy] = React.useState(false)
+  const [autoScheduleOpen, setAutoScheduleOpen] = React.useState(false)
 
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [editingEvent, setEditingEvent] = React.useState<CalendarEvent | null>(null)
@@ -403,6 +408,19 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
               <Bell className="size-3.5 text-primary" />
             )}
             <span>Test thông báo</span>
+          </Button>
+
+          {/* Smart Auto-Scheduler Trigger */}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setAutoScheduleOpen(true)}
+            data-testid="calendar-auto-schedule-btn"
+            className="h-8 gap-1.5 text-xs border-cyan-500/35 bg-cyan-500/[0.08] text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/15"
+          >
+            <Wand2 className="size-3.5" />
+            <span>Tự xếp lịch hôm nay</span>
           </Button>
 
           {/* Create Event CTA */}
@@ -900,6 +918,15 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
         onOpenChange={setDialogOpen}
         event={editingEvent}
         prefill={slotPrefill}
+      />
+
+      {/* Smart Auto-Scheduler Preview Modal */}
+      <AutoScheduleDialog
+        open={autoScheduleOpen}
+        onOpenChange={setAutoScheduleOpen}
+        tasks={tasks}
+        calendarEvents={events}
+        timeBlocks={timeBlocks}
       />
     </div>
   )

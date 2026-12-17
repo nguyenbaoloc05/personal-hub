@@ -44,6 +44,7 @@ interface CommandCenterViewProps {
   scratchpadNotes: ScratchpadNote[]
   onNavigate: (tab: NavTab) => void
   onOpenQuickCapture: () => void
+  onOpenWeeklyWrapped?: () => void
   onStartPomodoroForTask: (task: Task) => void
 }
 
@@ -56,6 +57,7 @@ export function CommandCenterView({
   scratchpadNotes,
   onNavigate,
   onOpenQuickCapture,
+  onOpenWeeklyWrapped,
   onStartPomodoroForTask,
 }: CommandCenterViewProps) {
   const pomodoro = usePomodoro()
@@ -90,7 +92,7 @@ export function CommandCenterView({
   return (
     <div className="space-y-5">
       {/* 0. Daily Focus Briefing */}
-      <DailyBriefingBar onNavigate={onNavigate} />
+      <DailyBriefingBar onNavigate={onNavigate} onOpenWeeklyWrapped={onOpenWeeklyWrapped} />
 
       {/* 1. Now & Next HUD */}
       <NowNextHud

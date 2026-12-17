@@ -18,6 +18,7 @@ interface PomodoroContextValue {
   selectedTask: Task | null
   selectTask: (taskId: string | null) => Promise<void>
   startForTask: (taskId: string) => Promise<void>
+  startCustomFocus: (minutes: number) => Promise<void>
   start: () => Promise<void>
   pause: () => Promise<void>
   toggleStartPause: () => Promise<void>
@@ -271,6 +272,34 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
     ],
   )
 
+  const startCustomFocus = React.useCallback(
+    async (minutes: number) => {
+      unlockAudio()
+      const clamped = Math.min(180, Math.max(1, Math.round(minutes)))
+      const durationMs = clamped * 60_000
+      const startTime = Date.now()
+
+      await saveActivePomodoro({
+        sessionId: createId(),
+        status: 'running',
+        phase: 'focus',
+        selectedTaskId: state.selectedTaskId,
+        startedAt: startTime,
+        endTimestamp: startTime + durationMs,
+        remainingMs: durationMs,
+        plannedDurationMs: durationMs,
+        focusMode: state.focusMode,
+      })
+
+      toast({
+        title: `Bắt đầu phiên Focus ${clamped} phút`,
+        description: 'Chúc bạn tập trung sâu — Break Zone đã tự động khóa.',
+        variant: 'success',
+      })
+    },
+    [state.selectedTaskId, state.focusMode, saveActivePomodoro, toast],
+  )
+
   const pause = React.useCallback(async () => {
     if (state.status !== 'running') return
     const rem = state.endTimestamp ? Math.max(0, state.endTimestamp - Date.now()) : state.remainingMs
@@ -404,6 +433,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       selectedTask,
       selectTask,
       startForTask,
+      startCustomFocus,
       start,
       pause,
       toggleStartPause,
@@ -421,6 +451,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
       selectedTask,
       selectTask,
       startForTask,
+      startCustomFocus,
       start,
       pause,
       toggleStartPause,

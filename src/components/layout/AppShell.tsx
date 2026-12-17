@@ -20,6 +20,7 @@ import {
   Sparkles,
   Terminal,
   Timer,
+  Users,
   WifiOff,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -28,6 +29,7 @@ import { ThemePickerPopover } from './ThemePicker'
 import { UserAvatar } from '@/features/auth/UserAvatar'
 import type { LayoutMode, NavTab, ThemeMode } from '@/db/types'
 import { formatClock } from '@/lib/date'
+import { getQuickCaptureShortcutLabel } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 
 export interface MiniTimerInfo {
@@ -55,18 +57,20 @@ export const COMMAND_CENTER_TABS: NavItemDef[] = [
   { id: 'todo', label: 'Nhiệm vụ', shortLabel: 'Tasks', icon: CheckSquare, shortcut: '3' },
   { id: 'pomodoro', label: 'Pomodoro', shortLabel: 'Focus', icon: Timer, shortcut: '4' },
   { id: 'study', label: 'Học tập', shortLabel: 'Study', icon: GraduationCap, shortcut: '5' },
-  { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '6' },
-  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '7' },
+  { id: 'collab', label: 'Học chung / Nhóm', shortLabel: 'Nhóm', icon: Users, shortcut: '6' },
+  { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '7' },
+  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '8' },
 ]
 
 export const CLEAN_MODE_TABS: NavItemDef[] = [
   { id: 'dashboard', label: 'Tập trung', shortLabel: 'Focus', icon: Sparkles, shortcut: '1' },
   { id: 'calendar', label: 'Lịch', shortLabel: 'Lịch', icon: CalendarDays, shortcut: '2' },
   { id: 'study', label: 'Học tập', shortLabel: 'Study', icon: GraduationCap, shortcut: '3' },
-  { id: 'telemetry', label: 'Thống kê', shortLabel: 'Streak', icon: Activity, shortcut: '4' },
-  { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '5' },
-  { id: 'scratchpad', label: 'Ghi chú nhanh', shortLabel: 'Notes', icon: FileCode2, shortcut: '6' },
-  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '7' },
+  { id: 'collab', label: 'Học chung / Nhóm', shortLabel: 'Nhóm', icon: Users, shortcut: '4' },
+  { id: 'telemetry', label: 'Thống kê', shortLabel: 'Streak', icon: Activity, shortcut: '5' },
+  { id: 'ai', label: 'AI Workbench', shortLabel: 'AI', icon: Cpu, shortcut: '6' },
+  { id: 'scratchpad', label: 'Ghi chú nhanh', shortLabel: 'Notes', icon: FileCode2, shortcut: '7' },
+  { id: 'settings', label: 'Cài đặt', shortLabel: 'Cài đặt', icon: Settings, shortcut: '8' },
 ]
 
 export function getNavTabsForLayout(layoutMode: LayoutMode): NavItemDef[] {
@@ -122,6 +126,7 @@ export function AppShell({
 }: AppShellProps) {
   const { theme } = useTheme()
   const [collapsed, setCollapsed] = React.useState<boolean>(() => readInitialCollapsed())
+  const quickCaptureShortcut = React.useMemo(() => getQuickCaptureShortcutLabel(), [])
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -210,8 +215,8 @@ export function AppShell({
               variant="outline"
               size="icon-sm"
               onClick={onOpenQuickCapture}
-              aria-label="Quick Capture (Ctrl+K)"
-              title="Quick Capture (Ctrl+K)"
+              aria-label={`Quick Capture (${quickCaptureShortcut})`}
+              title={`Quick Capture (${quickCaptureShortcut})`}
               className="size-9 bg-background/70"
             >
               <Search className="size-4" />
@@ -220,14 +225,18 @@ export function AppShell({
             <button
               type="button"
               onClick={onOpenQuickCapture}
+              data-testid="sidebar-quick-capture-btn"
               className="flex w-full items-center justify-between rounded-lg border border-border bg-background/60 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-ring/50 hover:text-foreground cursor-pointer"
             >
               <span className="flex items-center gap-2 truncate">
                 <Search className="size-3.5 shrink-0" />
                 <span className="truncate">Quick Capture</span>
               </span>
-              <kbd className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground shrink-0">
-                ⌘K
+              <kbd
+                data-testid="sidebar-shortcut-kbd"
+                className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground shrink-0"
+              >
+                {quickCaptureShortcut}
               </kbd>
             </button>
           )}
@@ -377,10 +386,10 @@ export function AppShell({
           </div>
         )}
 
-        {/* Minimal Sidebar Footer: Sync Status & Keyboard Shortcuts only (no duplicate controls) */}
+        {/* Minimal Sidebar Footer: Sync Status & Keyboard Shortcuts with pb-3 breathing room */}
         <div
           className={cn(
-            'border-t border-slate-200/60 dark:border-white/[0.05] px-2.5 py-2.5 flex items-center',
+            'border-t border-slate-200/60 dark:border-white/[0.05] px-2.5 pt-2.5 pb-3.5 flex items-center',
             collapsed ? 'justify-center' : 'justify-between gap-2',
           )}
         >
@@ -643,10 +652,10 @@ export function AppShell({
         </div>
       )}
 
-      {/* Mobile Bottom Tab Bar */}
+      {/* Mobile Bottom Tab Bar — scrollable crisp pills for 8 tabs with generous touch targets */}
       <nav
         aria-label="Điều hướng di động"
-        className="fixed bottom-0 left-0 right-0 z-30 grid h-15 grid-cols-7 border-t border-border bg-background/90 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 flex h-15 items-stretch overflow-x-auto no-scrollbar border-t border-border bg-background/90 px-1 backdrop-blur-md md:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon
@@ -661,7 +670,7 @@ export function AppShell({
               type="button"
               onClick={() => onTabChange(item.id)}
               className={cn(
-                'relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer px-0.5',
+                'relative flex min-w-[56px] flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors cursor-pointer shrink-0',
                 active ? 'text-foreground' : 'text-muted-foreground',
               )}
             >

@@ -84,11 +84,15 @@ export function TodoView({
   const { toast } = useToast()
   const {
     createTask,
+    updateTask,
     deleteTask,
     toggleTaskCompleted,
     rescheduleOverdueTasksToToday,
     seedSampleData,
   } = useData()
+
+  const [draggingTaskId, setDraggingTaskId] = React.useState<string | null>(null)
+  const [dragOverPrio, setDragOverPrio] = React.useState<TaskPriority | null>(null)
 
   const [filter, setFilter] = React.useState<TaskFilter>('today')
   const [viewMode, setViewMode] = React.useState<'list' | 'board'>('list')
@@ -480,7 +484,29 @@ export function TodoView({
               return (
                 <div
                   key={prio}
-                  className="flex flex-col rounded-xl border border-border bg-card/70 p-3 space-y-2.5"
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    if (dragOverPrio !== prio) setDragOverPrio(prio)
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverPrio === prio) setDragOverPrio(null)
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    const droppedId = e.dataTransfer.getData('text/plain') || draggingTaskId
+                    setDraggingTaskId(null)
+                    setDragOverPrio(null)
+                    if (droppedId) {
+                      const found = tasks.find((t) => t.id === droppedId)
+                      if (found && found.priority !== prio) {
+                        void updateTask(droppedId, { priority: prio })
+                      }
+                    }
+                  }}
+                  className={cn(
+                    'flex flex-col rounded-xl border bg-card/70 p-3 space-y-2.5 transition-colors',
+                    dragOverPrio === prio ? 'border-primary bg-primary/[0.06]' : 'border-border',
+                  )}
                 >
                   <div className="flex items-center justify-between gap-2 pb-1 border-b border-border/60">
                     <div className="flex items-center gap-1.5">
@@ -501,9 +527,20 @@ export function TodoView({
                       {colTasks.map((task) => (
                         <div
                           key={task.id}
+                          draggable
+                          onDragStart={(e) => {
+                            setDraggingTaskId(task.id)
+                            e.dataTransfer.setData('text/plain', task.id)
+                            e.dataTransfer.effectAllowed = 'move'
+                          }}
+                          onDragEnd={() => {
+                            setDraggingTaskId(null)
+                            setDragOverPrio(null)
+                          }}
                           className={cn(
-                            'rounded-lg border border-border/80 bg-background/75 p-2.5 space-y-2 transition-colors hover:border-ring/50',
+                            'rounded-lg border border-border/80 bg-background/75 p-2.5 space-y-2 transition-colors hover:border-ring/50 cursor-grab active:cursor-grabbing',
                             activePomodoroTaskId === task.id && 'border-primary/50 bg-primary/[0.06]',
+                            draggingTaskId === task.id && 'opacity-50',
                             task.completed && 'opacity-65',
                           )}
                         >

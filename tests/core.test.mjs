@@ -48,6 +48,16 @@ const { expandCalendarEventsForRange, layoutDayTimedOccurrences } = await import
 const { buildGoogleCalendarUrl, buildRRuleBody, generateIcsContent } = await import(
   '@/features/calendar/calendarExport'
 )
+const { generateAutoSchedule } = await import('@/features/calendar/autoScheduler')
+const {
+  evaluateMathExpression,
+  parseGoCommand,
+  parseNaturalCalendarEvent,
+  parsePomoCommand,
+  parseThemeCommand,
+} = await import('@/features/command-center/commandPaletteParser')
+const { computeWeeklyWrapped } = await import('@/features/analytics/weeklyWrappedUtils')
+const { getQuickCaptureShortcutLabel } = await import('@/lib/platform')
 const {
   base64UrlToBytes,
   bytesToBase64Url,
@@ -549,4 +559,210 @@ test('webPush RFC 8292 VAPID JWT verifies cleanly and RFC 8291 aes128gcm round-t
   assert.equal(decryptedPadded[decryptedPadded.length - 1], 0x02)
   const recovered = new TextDecoder().decode(decryptedPadded.slice(0, -1))
   assert.equal(recovered, original)
+})
+
+test('generateAutoSchedule respects fixed calendar events, orders P1->P4 & deadline, and defaults to 45m', () => {
+  const now = new Date(2026, 11, 17, 8, 5, 0) // 08:05 -> rounds start to 08:05
+  const todayKey = toLocalDateKey(now)
+  const fixedMeeting = {
+    id: 'ev-fixed',
+    title: 'Lớp Hệ điều hành',
+    description: '',
+    location: 'A1.202',
+    startAt: new Date(2026, 11, 17, 9, 0, 0).toISOString(),
+    endAt: new Date(2026, 11, 17, 10, 30, 0).toISOString(),
+    allDay: false,
+    color: 'study',
+    recurrence: 'none',
+    recurrenceDays: [],
+    recurrenceUntil: null,
+    reminders: [10],
+    createdAt: 1,
+    updatedAt: 1,
+  }
+
+  const tasks = [
+    {
+      id: 't-p2',
+      title: 'Viết tài liệu API',
+      notes: '',
+      category: 'Công việc',
+      priority: 'P2',
+      dueDate: todayKey,
+      completed: false,
+      completedAt: null,
+      subtasks: [],
+      courseId: null,
+      completedPomodoros: 0,
+      estimatedMinutes: 60,
+      createdAt: 1,
+      updatedAt: 1,
+    },
+    {
+      id: 't-p1',
+      title: 'Fix lỗi sản phẩm P1',
+      notes: '',
+      category: 'Đồ án',
+      priority: 'P1',
+      dueDate: todayKey,
+      completed: false,
+      completedAt: null,
+      subtasks: [],
+      courseId: null,
+      completedPomodoros: 0,
+      estimatedMinutes: null, // defaults to 45p
+      createdAt: 2,
+      updatedAt: 2,
+    },
+    {
+      id: 't-done',
+      title: 'Đã hoàn thành',
+      notes: '',
+      category: 'Cá nhân',
+      priority: 'P1',
+      dueDate: todayKey,
+      completed: true,
+      completedAt: now.getTime(),
+      subtasks: [],
+      courseId: null,
+      completedPomodoros: 1,
+      estimatedMinutes: 30,
+      createdAt: 3,
+      updatedAt: 3,
+    },
+  ]
+
+  const plan = generateAutoSchedule(tasks, [fixedMeeting], [], now, {
+    workStart: '07:30',
+    workEnd: '12:00',
+    breakBufferMinutes: 10,
+    defaultTaskMinutes: 45,
+  })
+
+  assert.equal(plan.proposedBlocks.length, 2)
+  // P1 (45m) fits right in 08:05–08:50 before the 09:00 fixed class
+  assert.equal(plan.proposedBlocks[0].taskId, 't-p1')
+  assert.equal(plan.proposedBlocks[0].startTime, '08:05')
+  assert.equal(plan.proposedBlocks[0].endTime, '08:50')
+  assert.equal(plan.proposedBlocks[0].durationMinutes, 45)
+  // P2 (60m) skips the 09:00–10:30 fixed class and lands at 10:30–11:30
+  assert.equal(plan.proposedBlocks[1].taskId, 't-p2')
+  assert.equal(plan.proposedBlocks[1].startTime, '10:30')
+  assert.equal(plan.proposedBlocks[1].endTime, '11:30')
+})
+
+test('Raycast Ctrl+K parser handles math, pomo, > theme, /go tab, and Vietnamese natural calendar events', () => {
+  const calc1 = evaluateMathExpression('250000 / 4')
+  assert.equal(calc1?.value, 62500)
+  assert.equal(calc1?.formatted, '62,500')
+
+  const calc2 = evaluateMathExpression('(120 + 45) * 2')
+  assert.equal(calc2?.value, 330)
+  assert.equal(evaluateMathExpression('2026'), null)
+  assert.equal(evaluateMathExpression('10 / 0'), null)
+
+  assert.equal(parsePomoCommand('pomo 50')?.minutes, 50)
+  assert.equal(parsePomoCommand('pomo')?.minutes, null)
+  assert.equal(parsePomoCommand('pomo 500'), null)
+
+  assert.equal(parseThemeCommand('> academic')?.query, 'academic')
+  assert.equal(parseThemeCommand('academic'), null)
+
+  const goLich = parseGoCommand('/go lich')
+  assert.ok(goLich?.matches.some((m) => m.id === 'calendar'))
+  const goWrapped = parseGoCommand('/go wrapped')
+  assert.ok(goWrapped?.matches.some((m) => m.id === 'wrapped'))
+  const goNhom = parseGoCommand('/go nhom')
+  assert.ok(goNhom?.matches.some((m) => m.id === 'collab'))
+
+  // Reference: Thu 2026-12-17 10:00
+  const refNow = new Date(2026, 11, 17, 10, 0, 0)
+  const ev1 = parseNaturalCalendarEvent('Học vi xử lý 19h30 mai báo trước 15p', refNow)
+  assert.ok(ev1)
+  assert.equal(ev1.title, 'Học vi xử lý')
+  assert.equal(toLocalDateKey(ev1.startDate), '2026-12-18')
+  assert.equal(ev1.timeRangeLabel, '19:30 – 20:30')
+  assert.deepEqual(ev1.reminders, [15])
+
+  const ev2 = parseNaturalCalendarEvent('Họp nhóm 14:00 thứ 6', refNow)
+  assert.ok(ev2)
+  assert.equal(ev2.title, 'Họp nhóm')
+  assert.equal(toLocalDateKey(ev2.startDate), '2026-12-18') // Friday after Thu Dec 17
+  assert.equal(ev2.timeRangeLabel, '14:00 – 15:00')
+  assert.deepEqual(ev2.reminders, [10])
+})
+
+test('computeWeeklyWrapped calculates weekly hours, delta %, peak window, top course, and OS shortcut label', () => {
+  const ref = new Date(2026, 11, 17, 15, 0, 0) // Thu 2026-12-17
+  const courses = [
+    {
+      id: 'c-ml',
+      name: 'Học máy',
+      code: 'IT4409',
+      type: 'Môn học',
+      color: 'indigo',
+      deadline: null,
+      progressMode: 'auto',
+      manualProgress: 0,
+      milestones: [],
+      notes: '',
+      createdAt: 1,
+      updatedAt: 1,
+    },
+  ]
+  const sessions = [
+    // This week: 150 min total (2.5h) — peak 20:00-22:00
+    {
+      id: 's1',
+      taskId: null,
+      taskTitleSnapshot: null,
+      courseId: 'c-ml',
+      categorySnapshot: 'Học tập',
+      mode: 'focus',
+      plannedMinutes: 90,
+      actualMinutes: 90,
+      completedAt: new Date(2026, 11, 16, 20, 30, 0).getTime(),
+      dateKey: '2026-12-16',
+    },
+    {
+      id: 's2',
+      taskId: null,
+      taskTitleSnapshot: null,
+      courseId: 'c-ml',
+      categorySnapshot: 'Học tập',
+      mode: 'focus',
+      plannedMinutes: 60,
+      actualMinutes: 60,
+      completedAt: new Date(2026, 11, 17, 21, 0, 0).getTime(),
+      dateKey: '2026-12-17',
+    },
+    // Previous week: 100 min total -> +50% delta
+    {
+      id: 's-prev',
+      taskId: null,
+      taskTitleSnapshot: null,
+      courseId: null,
+      categorySnapshot: 'Đồ án',
+      mode: 'focus',
+      plannedMinutes: 100,
+      actualMinutes: 100,
+      completedAt: new Date(2026, 11, 10, 10, 0, 0).getTime(),
+      dateKey: '2026-12-10',
+    },
+  ]
+
+  const wrapped = computeWeeklyWrapped(sessions, [], courses, 60, { referenceDate: ref })
+  assert.equal(wrapped.thisWeekMinutes, 150)
+  assert.equal(wrapped.thisWeekHoursFormatted, '2.5h')
+  assert.equal(wrapped.prevWeekMinutes, 100)
+  assert.equal(wrapped.deltaPercent, 50)
+  assert.equal(wrapped.deltaDirection, 'up')
+  assert.equal(wrapped.peakWindowLabel, '20:00 – 22:00')
+  assert.equal(wrapped.topFocusName, 'IT4409 — Học máy')
+  assert.equal(wrapped.topFocusSharePct, 100)
+  assert.equal(wrapped.dailyBars.length, 7)
+
+  assert.equal(getQuickCaptureShortcutLabel({ platform: 'MacIntel' }), '⌘K')
+  assert.equal(getQuickCaptureShortcutLabel({ platform: 'Win32' }), 'Ctrl+K')
+  assert.equal(getQuickCaptureShortcutLabel({ platform: 'Linux x86_64' }), 'Ctrl+K')
 })

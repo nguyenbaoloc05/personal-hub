@@ -127,6 +127,12 @@ function mapTaskRow(row: Record<string, unknown>): Task {
     subtasks: Array.isArray(row.subtasks) ? (row.subtasks as Subtask[]) : [],
     courseId: typeof row.course_id === 'string' ? row.course_id : null,
     completedPomodoros: Number(row.completed_pomodoros ?? 0),
+    estimatedMinutes:
+      typeof row.estimated_minutes === 'number' &&
+      Number.isFinite(row.estimated_minutes) &&
+      row.estimated_minutes >= 5
+        ? Math.min(480, Math.round(row.estimated_minutes))
+        : null,
     createdAt: toMs(row.created_at as string),
     updatedAt: toMs(row.updated_at as string),
   }
@@ -146,6 +152,12 @@ function taskToRow(userId: string, t: Task) {
     subtasks: t.subtasks,
     course_id: t.courseId,
     completed_pomodoros: t.completedPomodoros,
+    estimated_minutes:
+      typeof t.estimatedMinutes === 'number' &&
+      Number.isFinite(t.estimatedMinutes) &&
+      t.estimatedMinutes >= 5
+        ? Math.min(480, Math.round(t.estimatedMinutes))
+        : null,
     created_at: new Date(t.createdAt).toISOString(),
     updated_at: new Date(t.updatedAt).toISOString(),
   }
@@ -334,6 +346,7 @@ function mapSettingsRow(row: Record<string, unknown> | null): {
     return {
       settings: {
         ...DEFAULT_SETTINGS,
+        onboardingCompleted: false,
         workLinks: DEFAULT_WORK_LINKS.map((l) => ({ ...l })),
         breakLinks: DEFAULT_BREAK_LINKS.map((l) => ({ ...l })),
       },
@@ -363,6 +376,8 @@ function mapSettingsRow(row: Record<string, unknown> | null): {
     ),
     workLinks: sanitizeLaunchLinks(row.work_links, DEFAULT_WORK_LINKS),
     breakLinks: sanitizeLaunchLinks(row.break_links, DEFAULT_BREAK_LINKS),
+    onboardingCompleted:
+      typeof row.onboarding_completed === 'boolean' ? row.onboarding_completed : true,
   }
 
   const activePomodoro: ActivePomodoroState =
@@ -506,6 +521,7 @@ export async function fetchAllUserData(userId: string): Promise<HydratedUserData
         active_pomodoro: mappedSettings.activePomodoro,
         ai_prompt_draft: mappedSettings.aiPromptDraft,
         ai_tools_initialized: true,
+        onboarding_completed: mappedSettings.settings.onboardingCompleted,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'user_id' },
@@ -667,6 +683,7 @@ export async function upsertUserSettingsRemote(
     payload.daily_focus_goal_minutes = patch.settings.dailyFocusGoalMinutes
     payload.work_links = patch.settings.workLinks
     payload.break_links = patch.settings.breakLinks
+    payload.onboarding_completed = patch.settings.onboardingCompleted
   }
   if (patch.activePomodoro) {
     payload.active_pomodoro = patch.activePomodoro

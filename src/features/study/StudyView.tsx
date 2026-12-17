@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { CalendarClock, Database, GraduationCap, Plus } from 'lucide-react'
+import { CalendarClock, Database, GraduationCap, Plus, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -17,6 +17,7 @@ import { COURSE_TYPES, type Course, type CourseType, type PomodoroSession, type 
 import { useData } from '@/store/DataContext'
 import { FocusStatsPanel } from '@/features/analytics/FocusStatsPanel'
 import { DeskTelemetryPanel } from '@/features/analytics/DeskTelemetryPanel'
+import { WeeklyWrappedDialog } from '@/features/analytics/WeeklyWrappedDialog'
 import { CourseCard } from './CourseCard'
 import { CourseEditorDialog } from './CourseEditorDialog'
 import { TaskEditorDialog } from '@/features/todo/TaskEditorDialog'
@@ -45,6 +46,7 @@ export function StudyView({
   const [editingCourse, setEditingCourse] = React.useState<Course | null>(null)
   const [deletingCourse, setDeletingCourse] = React.useState<Course | null>(null)
   const [addingTaskCourse, setAddingTaskCourse] = React.useState<Course | null>(null)
+  const [wrappedOpen, setWrappedOpen] = React.useState(false)
 
   const focusMinutesByCourse = React.useMemo(() => {
     const map = new Map<string, number>()
@@ -103,17 +105,30 @@ export function StudyView({
           </p>
         </div>
 
-        <Button
-          size="sm"
-          onClick={() => {
-            setEditingCourse(null)
-            setEditorOpen(true)
-          }}
-          className="gap-1.5 self-start sm:self-auto"
-        >
-          <Plus className="size-4" />
-          Thêm môn / đồ án
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setWrappedOpen(true)}
+            data-testid="study-open-wrapped-btn"
+            className="gap-1.5 border-primary/35 bg-primary/[0.08] text-primary hover:bg-primary/15"
+          >
+            <Sparkles className="size-3.5" />
+            Tổng kết tuần
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              setEditingCourse(null)
+              setEditorOpen(true)
+            }}
+            className="gap-1.5"
+          >
+            <Plus className="size-4" />
+            Thêm môn / đồ án
+          </Button>
+        </div>
       </div>
 
       {/* Analytics Panel (Today / This Week Focus Minutes + 7-day chart) */}
@@ -258,6 +273,15 @@ export function StudyView({
         task={null}
         courses={courses}
         defaultCourseId={addingTaskCourse?.id ?? null}
+      />
+
+      {/* Weekly Wrapped Modal */}
+      <WeeklyWrappedDialog
+        open={wrappedOpen}
+        onOpenChange={setWrappedOpen}
+        sessions={sessions}
+        tasks={tasks}
+        courses={courses}
       />
 
       {/* Delete Course Confirmation */}

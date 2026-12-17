@@ -45,6 +45,13 @@ export const CALENDAR_COLOR_META: Record<CalendarColor, CalendarColorMeta> = {
     chipClass: 'cal-ev-personal',
     barColor: '#f43f5e',
   },
+  auto: {
+    id: 'auto',
+    label: 'Tự xếp lịch',
+    dot: 'bg-cyan-500',
+    chipClass: 'cal-ev-auto',
+    barColor: '#06b6d4',
+  },
 }
 
 export const RECURRENCE_LABELS: Record<CalendarRecurrence, string> = {
