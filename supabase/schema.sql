@@ -874,3 +874,37 @@ grant execute on function public.invite_member_to_team_project(uuid, text) to au
 
 alter table public.team_tasks replica identity full;
 alter publication supabase_realtime add table public.team_tasks, public.team_project_members, public.team_projects, public.study_room_members;
+
+-- ============================================================================
+-- Migration: Hub AI Agent Conversation History (agent_messages)
+-- ============================================================================
+
+create table if not exists public.agent_messages (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null check (role in ('user', 'assistant')),
+  content text not null default '',
+  tool_actions jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_agent_messages_user_created
+  on public.agent_messages(user_id, created_at asc);
+
+alter table public.agent_messages enable row level security;
+
+drop policy if exists "agent_messages_select_own" on public.agent_messages;
+create policy "agent_messages_select_own" on public.agent_messages
+  for select using ((select auth.uid()) = user_id);
+
+drop policy if exists "agent_messages_insert_own" on public.agent_messages;
+create policy "agent_messages_insert_own" on public.agent_messages
+  for insert with check ((select auth.uid()) = user_id);
+
+drop policy if exists "agent_messages_update_own" on public.agent_messages;
+create policy "agent_messages_update_own" on public.agent_messages
+  for update using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+drop policy if exists "agent_messages_delete_own" on public.agent_messages;
+create policy "agent_messages_delete_own" on public.agent_messages
+  for delete using ((select auth.uid()) = user_id);

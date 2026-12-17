@@ -81,6 +81,14 @@ const { emitPomodoroStartGesture, subscribePomodoroStartGesture } = await import
   '@/lib/focusAudioBridge'
 )
 const {
+  AGENT_MENTIONS,
+  detectActiveMentionQuery,
+  filterAgentMentions,
+  insertMentionAtCursor,
+  maskApiKeyPreview,
+  tokenizeMentions,
+} = await import('@/features/agent/agentUtils')
+const {
   base64UrlToBytes,
   bytesToBase64Url,
   createVapidAuthHeader,
@@ -934,4 +942,42 @@ test('Ambient Mixer presets and detection identify Deep Coding, Night Rain, Read
   const restored = parseAndValidateBackup(backupJson)
   assert.equal(restored.settings?.focusPlaylists.length, 1)
   assert.equal(restored.settings?.focusPlaylists[0].videoId, 'jfKfPfyJRdk')
+})
+
+test('agentUtils handles @mention detection, insertion, tokenization, and API key masking', () => {
+  assert.equal(AGENT_MENTIONS.length, 5)
+
+  const q1 = detectActiveMentionQuery('@cal', 4)
+  assert.deepEqual(q1, { query: 'cal', startIndex: 0, endIndex: 4 })
+  assert.deepEqual(
+    filterAgentMentions(q1.query).map((m) => m.id),
+    ['calendar'],
+  )
+
+  const q2 = detectActiveMentionQuery('Xem lịch @to ngay', 12)
+  assert.deepEqual(q2, { query: 'to', startIndex: 9, endIndex: 12 })
+
+  // Email-like token without leading whitespace must NOT trigger mention popup
+  assert.equal(detectActiveMentionQuery('abc@gmail', 9), null)
+
+  const inserted = insertMentionAtCursor('Xem lịch @to ngay', 9, 12, '@todo')
+  assert.equal(inserted.nextText, 'Xem lịch @todo ngay')
+  assert.equal(inserted.nextCursor, 14)
+
+  const insertedAtEnd = insertMentionAtCursor('@po', 0, 3, '@pomodoro')
+  assert.equal(insertedAtEnd.nextText, '@pomodoro ')
+  assert.equal(insertedAtEnd.nextCursor, 10)
+
+  const tokens = tokenizeMentions('Dùng @calendar và @todo tối nay')
+  assert.equal(tokens.filter((t) => t.type === 'mention').length, 2)
+  assert.equal(
+    tokens
+      .filter((t) => t.type === 'mention')
+      .map((t) => t.domain)
+      .join(','),
+    'calendar,todo',
+  )
+
+  assert.equal(maskApiKeyPreview('AIzaSyABCDEFGHIJKLMN1234'), 'AIzaSy••••••1234')
+  assert.equal(maskApiKeyPreview(''), '')
 })

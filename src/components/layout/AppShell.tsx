@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   Activity,
+  Bot,
   CalendarDays,
   Check,
   CheckSquare,
@@ -88,6 +89,8 @@ interface AppShellProps {
   onLayoutModeChange: (mode: LayoutMode) => void
   onSelectTheme: (theme: ThemeMode) => void
   onOpenQuickCapture: () => void
+  onOpenAgent: () => void
+  agentOpen?: boolean
   onOpenShortcuts: () => void
   onOpenAvatarPicker: () => void
   onSignOut: () => void
@@ -119,6 +122,8 @@ export function AppShell({
   onLayoutModeChange,
   onSelectTheme,
   onOpenQuickCapture,
+  onOpenAgent,
+  agentOpen = false,
   onOpenShortcuts,
   onOpenAvatarPicker,
   onSignOut,
@@ -609,6 +614,17 @@ export function AppShell({
           />
 
           <Button
+            variant={agentOpen ? 'secondary' : 'ghost'}
+            size="icon-sm"
+            onClick={onOpenAgent}
+            data-testid="mobile-agent-btn"
+            aria-label="Mở AI Agent (Alt+A)"
+            title="Mở AI Agent (Alt+A)"
+          >
+            <Bot className={cn('size-4', agentOpen && 'text-primary')} />
+          </Button>
+
+          <Button
             variant="ghost"
             size="icon-sm"
             onClick={onOpenQuickCapture}
@@ -643,6 +659,26 @@ export function AppShell({
           </h2>
 
           <div className="flex items-center gap-2 shrink-0">
+            {/* AI Agent Quick Drawer Trigger (Alt+A) */}
+            <button
+              type="button"
+              onClick={onOpenAgent}
+              data-testid="header-agent-btn"
+              title="Mở Hub AI Agent (Alt+A)"
+              className={cn(
+                'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-all duration-150 cursor-pointer',
+                agentOpen
+                  ? 'border-primary/50 bg-primary/14 text-primary shadow-2xs'
+                  : 'border-border bg-card/80 text-foreground hover:border-primary/40 hover:bg-accent',
+              )}
+            >
+              <Bot className="size-3.5 text-primary" />
+              <span>AI Agent</span>
+              <kbd className="hidden lg:inline-block rounded border border-border/80 bg-muted/70 px-1 py-0 font-mono text-[9px] text-muted-foreground">
+                Alt+A
+              </kbd>
+            </button>
+
             {/* Layout Mode Pill */}
             <div
               data-testid="layout-mode-switcher"

@@ -25,6 +25,7 @@ import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
 import { FocusModeOverlay } from '@/features/pomodoro/FocusModeOverlay'
 import { FocusAudioProvider } from '@/features/audio/FocusAudioContext'
 import { FloatingAudioDock } from '@/features/audio/FloatingAudioDock'
+import { AgentDrawer } from '@/features/agent/AgentDrawer'
 import { CommandCenterView } from '@/features/command-center/CommandCenterView'
 import { CleanDashboardView } from '@/features/command-center/CleanDashboardView'
 import {
@@ -101,6 +102,7 @@ function AuthenticatedWorkspace() {
 
   const [activeTab, setActiveTab] = React.useState<NavTab>(() => readInitialTabFromUrl())
   const [quickCaptureOpen, setQuickCaptureOpen] = React.useState(false)
+  const [agentOpen, setAgentOpen] = React.useState(false)
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false)
   const [avatarPickerOpen, setAvatarPickerOpen] = React.useState(false)
   const [weeklyWrappedOpen, setWeeklyWrappedOpen] = React.useState(false)
@@ -188,6 +190,12 @@ function AuthenticatedWorkspace() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setQuickCaptureOpen((prev) => !prev)
+        return
+      }
+
+      if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key.toLowerCase() === 'a' || e.code === 'KeyA')) {
+        e.preventDefault()
+        setAgentOpen((prev) => !prev)
         return
       }
 
@@ -299,6 +307,8 @@ function AuthenticatedWorkspace() {
       onLayoutModeChange={handleLayoutModeChange}
       onSelectTheme={handleSelectTheme}
       onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+      onOpenAgent={() => setAgentOpen((prev) => !prev)}
+      agentOpen={agentOpen}
       onOpenShortcuts={() => setShortcutsOpen(true)}
       onOpenAvatarPicker={() => setAvatarPickerOpen(true)}
       onSignOut={() => void signOut()}
@@ -499,6 +509,12 @@ function AuthenticatedWorkspace() {
         onOpenAudioPanel={() =>
           setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro')
         }
+      />
+
+      <AgentDrawer
+        open={agentOpen}
+        onOpenChange={setAgentOpen}
+        onOpenSettings={() => setActiveTab('settings')}
       />
     </AppShell>
     </FocusAudioProvider>

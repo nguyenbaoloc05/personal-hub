@@ -21,7 +21,7 @@ interface PomodoroContextValue {
   selectedTask: Task | null
   selectTask: (taskId: string | null) => Promise<void>
   startForTask: (taskId: string) => Promise<void>
-  startCustomFocus: (minutes: number) => Promise<void>
+  startCustomFocus: (minutes: number, taskId?: string | null) => Promise<void>
   start: () => Promise<void>
   pause: () => Promise<void>
   toggleStartPause: () => Promise<void>
@@ -276,18 +276,19 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
   )
 
   const startCustomFocus = React.useCallback(
-    async (minutes: number) => {
+    async (minutes: number, taskId?: string | null) => {
       unlockAudio()
       emitPomodoroStartGesture('focus')
       const clamped = Math.min(180, Math.max(1, Math.round(minutes)))
       const durationMs = clamped * 60_000
       const startTime = Date.now()
+      const nextTaskId = taskId !== undefined ? taskId : state.selectedTaskId
 
       await saveActivePomodoro({
         sessionId: createId(),
         status: 'running',
         phase: 'focus',
-        selectedTaskId: state.selectedTaskId,
+        selectedTaskId: nextTaskId,
         startedAt: startTime,
         endTimestamp: startTime + durationMs,
         remainingMs: durationMs,

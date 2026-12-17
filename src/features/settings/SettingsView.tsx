@@ -1,10 +1,13 @@
 import * as React from 'react'
 import {
   Bell,
+  Bot,
   Camera,
   Columns2,
   Database,
   Download,
+  Eye,
+  EyeOff,
   Flame,
   HardDriveUpload,
   KeyRound,
@@ -53,6 +56,11 @@ import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 import { parseAndValidateBackup, type ParsedBackup } from '@/db/backup'
 import { getDefaultHubName, MAX_HUB_NAME_LENGTH } from '@/lib/hubName'
+import {
+  getStoredUserGeminiKey,
+  maskApiKeyPreview,
+  setStoredUserGeminiKey,
+} from '@/features/agent/agentUtils'
 import { readLocalDexieSummary, type LocalDexieSummary } from '@/lib/supabaseRepository'
 import { playChime, unlockAudio } from '@/lib/sound'
 
@@ -81,6 +89,9 @@ export function SettingsView({
   const [hubNameInput, setHubNameInput] = React.useState(hubName ?? '')
   const [hubNameSaving, setHubNameSaving] = React.useState(false)
   const [hubNameError, setHubNameError] = React.useState<string | null>(null)
+  const [savedGeminiKey, setSavedGeminiKey] = React.useState(() => getStoredUserGeminiKey())
+  const [geminiKeyInput, setGeminiKeyInput] = React.useState(() => getStoredUserGeminiKey())
+  const [showGeminiKey, setShowGeminiKey] = React.useState(false)
   const {
     settings,
     patchSettings,
@@ -158,6 +169,30 @@ export function SettingsView({
     } finally {
       setHubNameSaving(false)
     }
+  }
+
+  const handleSavePersonalGeminiKey = (e: React.FormEvent) => {
+    e.preventDefault()
+    const saved = setStoredUserGeminiKey(geminiKeyInput)
+    setSavedGeminiKey(saved)
+    setGeminiKeyInput(saved)
+    toast({
+      title: saved ? 'Đã lưu Gemini API Key cá nhân' : 'Đã xóa Gemini API Key cá nhân',
+      description: saved
+        ? 'Hub Agent sẽ ưu tiên dùng key cá nhân lưu trên máy này.'
+        : 'Hub Agent sẽ quay về dùng GEMINI_API_KEY mặc định của hệ thống.',
+      variant: 'success',
+    })
+  }
+
+  const handleClearPersonalGeminiKey = () => {
+    setStoredUserGeminiKey('')
+    setSavedGeminiKey('')
+    setGeminiKeyInput('')
+    toast({
+      title: 'Đã gỡ Gemini API Key cá nhân',
+      description: 'Hub Agent sẽ sử dụng key mặc định của hệ thống.',
+    })
   }
 
   React.useEffect(() => {
@@ -450,6 +485,76 @@ export function SettingsView({
               </div>
             </div>
             {hubNameError && <p className="text-xs text-destructive">{hubNameError}</p>}
+          </form>
+
+          <Separator />
+
+          {/* Optional Personal Gemini API Key (localStorage only) */}
+          <form onSubmit={handleSavePersonalGeminiKey} className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                <Bot className="size-3.5 text-primary" />
+                <span>Gemini API Key cá nhân (tùy chọn)</span>
+              </div>
+              <Badge
+                variant={savedGeminiKey ? 'default' : 'secondary'}
+                className="font-mono text-[10px]"
+              >
+                {savedGeminiKey
+                  ? `Key cá nhân • ${maskApiKeyPreview(savedGeminiKey)}`
+                  : 'Dùng Key mặc định'}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Tùy chọn cho bạn hoặc bạn bè tự gắn Gemini API Key miễn phí riêng cho{' '}
+              <span className="font-medium text-foreground">Hub Agent</span> (phím tắt{' '}
+              <kbd className="rounded border border-border px-1 font-mono text-[10px]">Alt+A</kbd>).
+              Key chỉ lưu cục bộ trên trình duyệt máy này (<code className="font-mono">localStorage</code>), không lưu lên DB hay Git.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative flex-1">
+                <Input
+                  id="settings-gemini-key"
+                  data-testid="settings-gemini-key-input"
+                  type={showGeminiKey ? 'text' : 'password'}
+                  value={geminiKeyInput}
+                  onChange={(e) => setGeminiKeyInput(e.target.value)}
+                  placeholder="AIzaSy... (để trống để dùng key hệ thống)"
+                  autoComplete="off"
+                  className="h-8 pr-9 font-mono text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowGeminiKey((prev) => !prev)}
+                  aria-label={showGeminiKey ? 'Ẩn API Key' : 'Hiện API Key'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  {showGeminiKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                </button>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="secondary"
+                  data-testid="settings-save-gemini-key-btn"
+                  className="h-8 text-xs"
+                >
+                  Lưu Key
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!savedGeminiKey && !geminiKeyInput.trim()}
+                  onClick={handleClearPersonalGeminiKey}
+                  data-testid="settings-clear-gemini-key-btn"
+                  className="h-8 text-xs"
+                >
+                  Xóa Key
+                </Button>
+              </div>
+            </div>
           </form>
 
           <Separator />
