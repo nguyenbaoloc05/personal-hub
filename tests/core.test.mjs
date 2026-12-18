@@ -101,6 +101,12 @@ const {
   resolveIslandCompactMode,
 } = await import('@/features/dynamic-island/dynamicIslandUtils')
 const {
+  computePipResizeDelta,
+  isDocumentPipSupported,
+  PIP_COMPACT_SIZE,
+  PIP_EXPANDED_SIZE,
+} = await import('@/lib/documentPip')
+const {
   base64UrlToBytes,
   bytesToBase64Url,
   createVapidAuthHeader,
@@ -1190,4 +1196,39 @@ test('Dynamic Island Live Alert bridge emits 4s alerts and unsubscribes cleanly'
     title: 'Hoàn thành phiên Focus!',
   })
   assert.equal(received.length, 1)
+})
+
+test('Document PiP feature detection and compact/expanded window resize math', () => {
+  assert.deepEqual(PIP_COMPACT_SIZE, { width: 340, height: 84 })
+  assert.deepEqual(PIP_EXPANDED_SIZE, { width: 340, height: 180 })
+
+  assert.equal(isDocumentPipSupported(undefined), false)
+  assert.equal(isDocumentPipSupported({}), false)
+  assert.equal(
+    isDocumentPipSupported({
+      documentPictureInPicture: {
+        requestWindow: async () => ({}) ,
+      },
+    }),
+    true,
+  )
+
+  // Expanding from 340x84 inner (with 34px OS chrome) to 340x180 inner
+  const expand = computePipResizeDelta(
+    { innerWidth: 340, innerHeight: 84, outerWidth: 356, outerHeight: 118 },
+    PIP_EXPANDED_SIZE,
+  )
+  assert.equal(expand.deltaW, 0)
+  assert.equal(expand.deltaH, 96)
+  assert.equal(expand.outerTargetW, 356)
+  assert.equal(expand.outerTargetH, 214)
+
+  // Collapsing back from 340x180 inner to 340x84 inner
+  const collapse = computePipResizeDelta(
+    { innerWidth: 340, innerHeight: 180, outerWidth: 356, outerHeight: 214 },
+    PIP_COMPACT_SIZE,
+  )
+  assert.equal(collapse.deltaW, 0)
+  assert.equal(collapse.deltaH, -96)
+  assert.equal(collapse.outerTargetH, 118)
 })

@@ -1,11 +1,12 @@
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import {
-  BellRing,
   CalendarDays,
-  CheckCircle2,
   Headphones,
   Maximize2,
   Pause,
+  Pin,
+  PinOff,
   Play,
   Radio,
   RotateCcw,
@@ -13,18 +14,25 @@ import {
   SkipBack,
   SkipForward,
   Sparkles,
-  Timer,
   Volume2,
   VolumeX,
   WifiOff,
   X,
 } from 'lucide-react'
-import type { CalendarEvent, NavTab, PomodoroPhase, PomodoroStatus } from '@/db/types'
+import type { CalendarEvent, NavTab } from '@/db/types'
 import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
 import { useFocusAudio } from '@/features/audio/FocusAudioContext'
 import { AMBIENT_PRESETS } from '@/lib/focusAudioEngine'
 import { CALENDAR_COLOR_META } from '@/features/calendar/calendarUtils'
 import { formatClock } from '@/lib/date'
+import {
+  copyDocumentStylesToPip,
+  isDocumentPipSupported,
+  observeThemeSyncToPip,
+  PIP_COMPACT_SIZE,
+  PIP_EXPANDED_SIZE,
+  resizePipWindow,
+} from '@/lib/documentPip'
 import { getQuickCaptureShortcutLabel } from '@/lib/platform'
 import {
   subscribeDynamicIslandAlerts,
@@ -37,6 +45,12 @@ import {
   formatUpcomingCountdown,
   resolveIslandCompactMode,
 } from './dynamicIslandUtils'
+import {
+  IslandWaveBars,
+  MiniProgressRing,
+  renderAlertLeadingIcon,
+} from './IslandPrimitives'
+import { PipDynamicIslandView } from './PipDynamicIslandView'
 import { cn } from '@/lib/utils'
 
 interface DynamicIslandProps {
@@ -52,150 +66,6 @@ interface DynamicIslandProps {
 }
 
 const AMBIENT_PRESET_IDS = AMBIENT_PRESETS.map((p) => p.id)
-const WAVE_DELAYS = ['0ms', '160ms', '310ms', '90ms']
-const WAVE_IDLE_HEIGHTS = ['h-1.5', 'h-2.5', 'h-2', 'h-1.5']
-
-function IslandWaveBars({
-  active,
-  muted = false,
-  size = 'sm',
-}: {
-  active: boolean
-  muted?: boolean
-  size?: 'sm' | 'md'
-}) {
-  const isAnimating = active && !muted
-  return (
-    <span
-      aria-hidden="true"
-      data-playing={isAnimating ? 'true' : 'false'}
-      className={cn(
-        'inline-flex items-end gap-[2px] shrink-0',
-        size === 'md' ? 'h-4' : 'h-3',
-      )}
-    >
-      {WAVE_DELAYS.map((delay, idx) => (
-        <span
-          key={idx}
-          style={isAnimating ? { animationDelay: delay } : undefined}
-          className={cn(
-            'rounded-full transition-all duration-200',
-            size === 'md' ? 'w-[3px]' : 'w-[2.5px]',
-            isAnimating
-              ? 'h-full island-wave-bar'
-              : cn(WAVE_IDLE_HEIGHTS[idx], muted ? 'bg-zinc-500/50' : 'bg-zinc-400/55'),
-          )}
-        />
-      ))}
-    </span>
-  )
-}
-
-function MiniProgressRing({
-  progressRatio,
-  phase,
-  status,
-  size = 18,
-  strokeWidth = 2.4,
-}: {
-  progressRatio: number
-  phase: PomodoroPhase
-  status: PomodoroStatus
-  size?: number
-  strokeWidth?: number
-}) {
-  const gradId = React.useId()
-  const radius = (size - strokeWidth) / 2
-  const circumference = 2 * Math.PI * radius
-  const clamped = Math.min(1, Math.max(0, progressRatio))
-  const dashOffset = circumference * (1 - Math.max(clamped, status === 'idle' ? 0 : 0.04))
-
-  const strokeColor =
-    status === 'paused'
-      ? '#fbbf24'
-      : phase === 'break'
-        ? '#38bdf8'
-        : `url(#${gradId})`
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      aria-hidden="true"
-      className="shrink-0 -rotate-90"
-    >
-      <defs>
-        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="var(--island-accent-1)" />
-          <stop offset="100%" stopColor="var(--island-accent-2)" />
-        </linearGradient>
-      </defs>
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        fill="none"
-        stroke="rgba(255,255,255,0.16)"
-        strokeWidth={strokeWidth}
-      />
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        fill="none"
-        stroke={strokeColor}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={dashOffset}
-        className="transition-[stroke-dashoffset] duration-300 ease-out"
-      />
-    </svg>
-  )
-}
-
-function renderAlertLeadingIcon(alert: DynamicIslandAlert) {
-  if (alert.kind === 'cheer' && alert.emoji) {
-    return (
-      <span className="flex size-5 shrink-0 items-center justify-center text-sm leading-none">
-        {alert.emoji}
-      </span>
-    )
-  }
-  switch (alert.kind) {
-    case 'pomodoro':
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300">
-          <Timer className="size-3" />
-        </span>
-      )
-    case 'calendar':
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-sky-300">
-          <BellRing className="size-3" />
-        </span>
-      )
-    case 'agent':
-      return (
-        <span
-          className="flex size-5 shrink-0 items-center justify-center rounded-full"
-          style={{
-            backgroundColor: 'color-mix(in srgb, var(--island-accent-1) 24%, transparent)',
-            color: 'var(--island-accent-1)',
-          }}
-        >
-          <Sparkles className="size-3" />
-        </span>
-      )
-    default:
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300">
-          <CheckCircle2 className="size-3" />
-        </span>
-      )
-  }
-}
 
 export function DynamicIsland({
   enabled,
@@ -215,8 +85,121 @@ export function DynamicIsland({
   const [nowMs, setNowMs] = React.useState(() => Date.now())
   const [activeAlert, setActiveAlert] = React.useState<DynamicIslandAlert | null>(null)
 
+  // Always-on-Top Desktop Document Picture-in-Picture state (Chrome / Edge Desktop)
+  const pipSupported = React.useMemo(() => isDocumentPipSupported(), [])
+  const [pipState, setPipState] = React.useState<{ win: Window; container: HTMLElement } | null>(
+    null,
+  )
+  const [pipExpanded, setPipExpanded] = React.useState(false)
+  const [pipOpening, setPipOpening] = React.useState(false)
+  const pipWindowRef = React.useRef<Window | null>(null)
+  const pipCleanupRef = React.useRef<(() => void) | null>(null)
+
   const alertTimerRef = React.useRef<number | null>(null)
   const quickCaptureShortcut = React.useMemo(() => getQuickCaptureShortcutLabel(), [])
+
+  const closeDesktopPip = React.useCallback(() => {
+    const win = pipWindowRef.current
+    pipCleanupRef.current?.()
+    pipCleanupRef.current = null
+    pipWindowRef.current = null
+    setPipState(null)
+    setPipExpanded(false)
+    if (win && !win.closed) {
+      try {
+        win.close()
+      } catch {
+        // Ignore window close restrictions
+      }
+    }
+  }, [])
+
+  const openDesktopPip = React.useCallback(async () => {
+    if (!isDocumentPipSupported() || pipOpening) return
+    if (pipWindowRef.current && !pipWindowRef.current.closed) {
+      pipWindowRef.current.focus()
+      setExpanded(false)
+      return
+    }
+
+    setPipOpening(true)
+    try {
+      const pipWin = await window.documentPictureInPicture!.requestWindow({
+        width: PIP_COMPACT_SIZE.width,
+        height: PIP_COMPACT_SIZE.height,
+      })
+
+      pipWin.document.title = 'Orbit • Dynamic Island'
+      copyDocumentStylesToPip(document, pipWin.document)
+      const stopThemeSync = observeThemeSyncToPip(document, pipWin.document)
+
+      const container = pipWin.document.createElement('div')
+      container.id = 'orbit-pip-root'
+      pipWin.document.body.innerHTML = ''
+      pipWin.document.body.appendChild(container)
+
+      const onClosed = () => {
+        stopThemeSync()
+        pipCleanupRef.current = null
+        pipWindowRef.current = null
+        setPipState(null)
+        setPipExpanded(false)
+      }
+
+      pipWin.addEventListener('pagehide', onClosed, { once: true })
+      pipWin.addEventListener('unload', onClosed, { once: true })
+
+      pipCleanupRef.current = () => {
+        pipWin.removeEventListener('pagehide', onClosed)
+        pipWin.removeEventListener('unload', onClosed)
+        stopThemeSync()
+      }
+      pipWindowRef.current = pipWin
+      setPipExpanded(false)
+      setPipState({ win: pipWin, container })
+      setExpanded(false)
+    } catch {
+      // User cancelled PiP prompt or browser rejected outside gesture
+    } finally {
+      setPipOpening(false)
+    }
+  }, [pipOpening])
+
+  const handleTogglePipExpand = React.useCallback(() => {
+    const win = pipWindowRef.current
+    if (!win || win.closed) return
+    setPipExpanded((prev) => {
+      const next = !prev
+      resizePipWindow(win, next ? PIP_EXPANDED_SIZE : PIP_COMPACT_SIZE)
+      return next
+    })
+  }, [])
+
+  const handleFocusMainWindow = React.useCallback(() => {
+    try {
+      window.focus()
+    } catch {
+      // Ignore focus restrictions
+    }
+  }, [])
+
+  const handleOpenCalendarInMainWindow = React.useCallback(() => {
+    onNavigate('calendar')
+    handleFocusMainWindow()
+  }, [onNavigate, handleFocusMainWindow])
+
+  // Close PiP cleanly if user disables Dynamic Island or component unmounts
+  React.useEffect(() => {
+    if (!enabled) {
+      closeDesktopPip()
+    }
+  }, [enabled, closeDesktopPip])
+
+  React.useEffect(() => {
+    return () => {
+      closeDesktopPip()
+    }
+  }, [closeDesktopPip])
 
   // Keep live HH:MM clock and 30-minute upcoming calendar countdown accurate
   React.useEffect(() => {
@@ -282,9 +265,11 @@ export function DynamicIsland({
     hasUpcomingEvent: Boolean(upcomingEvent),
   })
 
-  if (!enabled || pomodoro.state.focusMode) {
+  if (!enabled) {
     return null
   }
+
+  const showInWebIsland = !pomodoro.state.focusMode
 
   const clockLabel = formatTimeHHMM(new Date(nowMs))
   const pomoClock = formatClock(pomodoro.displayRemainingMs)
@@ -354,8 +339,10 @@ export function DynamicIsland({
 
   return (
     <>
-      {/* Click-away Backdrop when Expanded */}
-      {expanded && (
+      {showInWebIsland && (
+        <>
+          {/* Click-away Backdrop when Expanded */}
+          {expanded && (
         <div
           aria-hidden="true"
           data-testid="dynamic-island-backdrop"
@@ -523,19 +510,30 @@ export function DynamicIsland({
                 </div>
               )}
 
-              {/* MODE 6: IDLE (Ultra-compact HH:MM + Sync Dot) */}
+              {/* MODE 6: IDLE (Ultra-compact HH:MM + Sync Dot, or Pinned Desktop badge) */}
               {compactMode === 'idle' && (
                 <div className="flex items-center gap-2 animate-island-content">
-                  <span
-                    className={cn(
-                      'size-2 rounded-full shrink-0',
-                      !isOnline
-                        ? 'bg-amber-400'
-                        : isSyncing
-                          ? 'bg-cyan-400 animate-pulse'
-                          : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]',
-                    )}
-                  />
+                  {pipState ? (
+                    <>
+                      <Pin
+                        className="size-3 shrink-0"
+                        style={{ color: 'var(--island-accent-1)' }}
+                      />
+                      <span className="text-[11px] font-medium text-zinc-200">Desktop</span>
+                      <span aria-hidden="true" className="h-3 w-px bg-white/15" />
+                    </>
+                  ) : (
+                    <span
+                      className={cn(
+                        'size-2 rounded-full shrink-0',
+                        !isOnline
+                          ? 'bg-amber-400'
+                          : isSyncing
+                            ? 'bg-cyan-400 animate-pulse'
+                            : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]',
+                      )}
+                    />
+                  )}
                   <span
                     data-testid="dynamic-island-clock"
                     className="font-mono text-xs font-semibold tabular-nums tracking-tight text-zinc-100"
@@ -582,16 +580,60 @@ export function DynamicIsland({
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setExpanded(false)}
-                  data-testid="dynamic-island-close-btn"
-                  aria-label="Thu gọn Dynamic Island"
-                  title="Đóng (Esc)"
-                  className="flex size-6 items-center justify-center rounded-full bg-white/[0.08] text-zinc-300 transition-colors hover:bg-white/[0.16] hover:text-white cursor-pointer"
-                >
-                  <X className="size-3.5" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {pipSupported && (
+                    <button
+                      type="button"
+                      disabled={pipOpening}
+                      onClick={() => (pipState ? closeDesktopPip() : void openDesktopPip())}
+                      data-testid="island-pin-desktop-btn"
+                      title={
+                        pipState
+                          ? 'Đóng cửa sổ nổi và đưa về trình duyệt'
+                          : 'Ghim Dynamic Island nổi trên mọi cửa sổ Desktop (Picture-in-Picture)'
+                      }
+                      style={
+                        pipState
+                          ? {
+                              borderColor:
+                                'color-mix(in srgb, var(--island-accent-1) 45%, rgba(255,255,255,0.12))',
+                              backgroundColor:
+                                'color-mix(in srgb, var(--island-accent-1) 18%, rgba(255,255,255,0.05))',
+                              color: 'var(--island-accent-1)',
+                            }
+                          : undefined
+                      }
+                      className={cn(
+                        'inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[10px] font-medium transition-colors cursor-pointer disabled:opacity-60',
+                        !pipState &&
+                          'border-white/12 bg-white/[0.07] text-zinc-200 hover:bg-white/[0.16] hover:text-white',
+                      )}
+                    >
+                      {pipState ? (
+                        <>
+                          <PinOff className="size-3 shrink-0" />
+                          <span>Thu về web</span>
+                        </>
+                      ) : (
+                        <>
+                          <Pin className="size-3 shrink-0" />
+                          <span>Ghim ra Desktop</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(false)}
+                    data-testid="dynamic-island-close-btn"
+                    aria-label="Thu gọn Dynamic Island"
+                    title="Đóng (Esc)"
+                    className="flex size-6 items-center justify-center rounded-full bg-white/[0.08] text-zinc-300 transition-colors hover:bg-white/[0.16] hover:text-white cursor-pointer"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
               </div>
 
               {/* Active Alert Preview inside Expanded Panel (if any) */}
@@ -935,6 +977,40 @@ export function DynamicIsland({
           )}
         </div>
       </div>
+        </>
+      )}
+
+      {/* Always-on-Top Desktop Document Picture-in-Picture Portal */}
+      {pipState &&
+        createPortal(
+          <PipDynamicIslandView
+            expanded={pipExpanded}
+            onToggleExpand={handleTogglePipExpand}
+            onFocusMainWindow={handleFocusMainWindow}
+            onOpenCalendarInMainWindow={handleOpenCalendarInMainWindow}
+            clockLabel={clockLabel}
+            pomoClock={pomoClock}
+            pomoStatus={pomodoro.state.status}
+            pomoPhase={pomodoro.state.phase}
+            pomoProgressRatio={pomodoro.progressRatio}
+            pomoTaskTitle={pomodoro.selectedTask?.title ?? null}
+            onTogglePomodoro={() => void pomodoro.toggleStartPause()}
+            onResetPomodoro={() => void pomodoro.reset()}
+            onSwitchPomodoroPhase={(phase) => void pomodoro.switchPhase(phase)}
+            audioPlaying={audio.isPlaying}
+            audioMuted={audio.isMuted}
+            audioVolume={audio.masterVolume}
+            audioSourceMode={audio.sourceMode}
+            audioLabel={audio.activeLabel}
+            onToggleAudio={audio.togglePlay}
+            onToggleMute={audio.toggleMute}
+            onSetVolume={audio.setMasterVolume}
+            onCycleChannel={handleCycleChannel}
+            upcomingEvent={upcomingEvent}
+            activeAlert={activeAlert}
+          />,
+          pipState.container,
+        )}
     </>
   )
 }
