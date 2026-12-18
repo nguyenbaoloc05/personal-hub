@@ -127,7 +127,7 @@ export function AuthView() {
                 onClick={() => switchMode('login')}
                 data-testid="auth-tab-login"
                 className={cn(
-                  'inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-all cursor-pointer',
+                  'inline-flex min-h-[40px] md:min-h-0 items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-all cursor-pointer',
                   mode === 'login'
                     ? 'bg-background text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
@@ -141,7 +141,7 @@ export function AuthView() {
                 onClick={() => switchMode('register')}
                 data-testid="auth-tab-register"
                 className={cn(
-                  'inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-all cursor-pointer',
+                  'inline-flex min-h-[40px] md:min-h-0 items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium transition-all cursor-pointer',
                   mode === 'register'
                     ? 'bg-background text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
@@ -206,7 +206,7 @@ export function AuthView() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   >
                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}

@@ -4,15 +4,53 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers':
-    'authorization, x-client-info, apikey, content-type, x-user-gemini-key',
+    'authorization, x-client-info, apikey, content-type, x-user-gemini-key, x-user-gemini-model',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
-const GEMINI_MODEL = 'gemini-2.5-flash'
-const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 const MAX_TOOL_STEPS = 5
 const VN_TIMEZONE = 'Asia/Ho_Chi_Minh'
 const VN_OFFSET = '+07:00'
+
+function sanitizeGeminiModel(raw: unknown): string {
+  if (typeof raw !== 'string') return DEFAULT_GEMINI_MODEL
+  const cleaned = raw.trim().replace(/^models\//i, '')
+  if (/^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$/.test(cleaned)) {
+    return cleaned
+  }
+  return DEFAULT_GEMINI_MODEL
+}
+
+function buildGeminiEndpoint(model: string): string {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
+}
+
+function extractCleanGeminiErrorMessage(rawText: string): string {
+  const trimmed = rawText.trim()
+  if (!trimmed) return 'Không nhận được chi tiết lỗi từ máy chủ Gemini.'
+  try {
+    const parsed = JSON.parse(trimmed) as {
+      error?: { message?: unknown; status?: unknown }
+      message?: unknown
+    }
+    const candidate =
+      typeof parsed?.error?.message === 'string'
+        ? parsed.error.message
+        : typeof parsed?.message === 'string'
+          ? parsed.message
+          : ''
+    if (candidate.trim()) {
+      return candidate.replace(/\s+/g, ' ').trim().slice(0, 180)
+    }
+  } catch {
+    // Not JSON — fall through to clean text fallback
+  }
+  return trimmed
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .slice(0, 180)
+}
 
 type AgentDomain = 'calendar' | 'todo' | 'study' | 'scratchpad' | 'pomodoro' | 'web'
 
@@ -1061,6 +1099,7 @@ interface GeminiCallResult {
 
 async function callGemini(
   apiKey: string,
+  model: string,
   systemText: string,
   contents: GeminiContent[],
   mode: 'tools' | 'google_search' | 'none',
@@ -1083,7 +1122,7 @@ async function callGemini(
     payload.tools = [{ google_search: {} }]
   }
 
-  const res = await fetch(GEMINI_ENDPOINT, {
+  const res = await fetch(buildGeminiEndpoint(model), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1094,27 +1133,35 @@ async function callGemini(
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '')
-    const lower = errText.toLowerCase()
+    const cleanMsg = extractCleanGeminiErrorMessage(errText)
+    const lower = `${errText} ${cleanMsg}`.toLowerCase()
     if (
       res.status === 401 ||
       res.status === 403 ||
       (res.status === 400 && (lower.includes('api key') || lower.includes('api_key_invalid')))
     ) {
       throw new GeminiApiError(
-        'Gemini API Key cá nhân không hợp lệ hoặc đã bị thu hồi. Hãy bấm icon chìa khóa để kiểm tra hoặc tạo key mới.',
+        'Gemini API Key cá nhân không hợp lệ hoặc đã bị thu hồi. Hãy bấm icon chìa khóa để kiểm tra hoặc dán key mới.',
         'INVALID_USER_API_KEY',
         401,
       )
     }
-    if (res.status === 429) {
+    if (res.status === 404 || lower.includes('not_found') || lower.includes('is not found')) {
       throw new GeminiApiError(
-        'Key Gemini của bạn đang chạm giới hạn tần suất (429). Vui lòng chờ ít phút rồi thử lại.',
+        `Model "${model}" không khả dụng trên Gemini API (404). Hãy bấm icon chìa khóa để chọn model khác (mặc định: ${DEFAULT_GEMINI_MODEL}).`,
+        'MODEL_NOT_FOUND',
+        404,
+      )
+    }
+    if (res.status === 429 || lower.includes('resource_exhausted') || lower.includes('quota')) {
+      throw new GeminiApiError(
+        'API Key Gemini của bạn đang chạm giới hạn tần suất (429). Vui lòng chờ ít phút hoặc đổi sang model nhẹ hơn.',
         'RATE_LIMITED',
         429,
       )
     }
     throw new GeminiApiError(
-      `Lỗi Gemini API (${res.status}): ${errText.slice(0, 200)}`,
+      `Gemini API báo lỗi (${res.status}): ${cleanMsg}`,
       'GEMINI_UPSTREAM_ERROR',
       502,
     )
@@ -1322,6 +1369,9 @@ Deno.serve(async (req: Request) => {
     )
   }
   const keySource = 'user' as const
+  const activeModel = sanitizeGeminiModel(
+    req.headers.get('x-user-gemini-model') ?? body.model,
+  )
   const webSearchEnabled = Boolean(body.webSearch)
   const hasWorkspaceMention = /@(?:calendar|todo|pomodoro|study|scratchpad)\b/i.test(userMessageText)
 
@@ -1354,7 +1404,7 @@ Deno.serve(async (req: Request) => {
   const now = new Date()
   const vnToday = getVietnamDateParts(now)
   const systemInstruction = [
-    'Bạn là Hub Agent — trợ lý AI kỹ sư thông minh được tích hợp trực tiếp trong Personal Hub.',
+    'Bạn là Hub Agent — trợ lý AI thông minh được tích hợp trực tiếp trong không gian làm việc Orbit.',
     buildVietnamCalendarReference(now),
     'Nguyên tắc hoạt động:',
     '1. Khi người dùng nhắc tới @calendar, @todo, @pomodoro, @study, @scratchpad hoặc yêu cầu xem/tạo/sửa/xóa dữ liệu, HÃY CHỦ ĐỘNG GỌI TOOL phù hợp thay vì chỉ hướng dẫn chay.',
@@ -1384,12 +1434,18 @@ Deno.serve(async (req: Request) => {
   try {
     if (webSearchEnabled) {
       const searchSystemInstruction = [
-        'Bạn là Hub Agent — trợ lý AI kỹ sư thông minh trong Personal Hub, đang bật chế độ Tìm kiếm web trực tiếp (Google Search Grounding).',
+        'Bạn là Hub Agent — trợ lý AI thông minh trong Orbit, đang bật chế độ Tìm kiếm web trực tiếp (Google Search Grounding).',
         buildVietnamCalendarReference(now),
         'Hãy tra cứu thông tin mới nhất trên Internet bằng Google Search, tổng hợp chính xác, ngắn gọn, trình bày rõ ràng bằng Markdown (dùng danh sách, bảng biểu hoặc code block khi phù hợp) bằng tiếng Việt.',
       ].join('\n')
 
-      const searchRes = await callGemini(apiKey, searchSystemInstruction, contents, 'google_search')
+      const searchRes = await callGemini(
+        apiKey,
+        activeModel,
+        searchSystemInstruction,
+        contents,
+        'google_search',
+      )
       const groundedText = extractVisibleText(searchRes.content)
 
       toolCtx.toolActions.push({
@@ -1412,14 +1468,14 @@ Deno.serve(async (req: Request) => {
       if (!hasWorkspaceMention) {
         finalText = groundedText
       } else {
-        // Phase 2: user enabled Web Search AND tagged a Personal Hub tool (@calendar/@todo/@study/@scratchpad/@pomodoro)
+        // Phase 2: user enabled Web Search AND tagged a workspace tool (@calendar/@todo/@study/@scratchpad/@pomodoro)
         const toolContents: GeminiContent[] = [
           ...recentHistory,
           {
             role: 'user',
             parts: [
               {
-                text: `${userMessageText}\n\n[Kết quả tra cứu web trực tiếp vừa thu được để bạn tham khảo và thực thi công cụ Personal Hub nếu cần]:\n${groundedText}`,
+                text: `${userMessageText}\n\n[Kết quả tra cứu web trực tiếp vừa thu được để bạn tham khảo và thực thi công cụ Orbit nếu cần]:\n${groundedText}`,
               },
             ],
           },
@@ -1428,6 +1484,7 @@ Deno.serve(async (req: Request) => {
         for (let step = 0; step < MAX_TOOL_STEPS; step++) {
           const { content: modelContent } = await callGemini(
             apiKey,
+            activeModel,
             systemInstruction,
             toolContents,
             'tools',
@@ -1457,6 +1514,7 @@ Deno.serve(async (req: Request) => {
           if (step === MAX_TOOL_STEPS - 1) {
             const { content: synthesis } = await callGemini(
               apiKey,
+              activeModel,
               systemInstruction,
               toolContents,
               'none',
@@ -1469,6 +1527,7 @@ Deno.serve(async (req: Request) => {
       for (let step = 0; step < MAX_TOOL_STEPS; step++) {
         const { content: modelContent } = await callGemini(
           apiKey,
+          activeModel,
           systemInstruction,
           contents,
           'tools',
@@ -1500,6 +1559,7 @@ Deno.serve(async (req: Request) => {
         if (step === MAX_TOOL_STEPS - 1) {
           const { content: synthesis } = await callGemini(
             apiKey,
+            activeModel,
             systemInstruction,
             contents,
             'none',
@@ -1565,5 +1625,6 @@ Deno.serve(async (req: Request) => {
     clientActions: toolCtx.clientActions,
     mutatedDomains: Array.from(toolCtx.mutatedDomains),
     keySource,
+    model: activeModel,
   })
 })

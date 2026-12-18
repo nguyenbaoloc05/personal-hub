@@ -227,11 +227,16 @@ export function TodoView({
             Nhiệm vụ &amp; Quick Capture
           </h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Hỗ trợ cú pháp nhanh <span className="font-mono text-xs">!p1 #doan @mai</span> hoặc nhấn{' '}
-            <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px]">
-              Ctrl+K
-            </kbd>{' '}
-            mọi lúc.
+            Hỗ trợ cú pháp nhanh <span className="font-mono text-xs">!p1 #doan @mai</span>
+            <span className="hidden md:inline">
+              {' '}
+              hoặc nhấn{' '}
+              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px]">
+                Ctrl+K
+              </kbd>{' '}
+              mọi lúc
+            </span>
+            .
           </p>
         </div>
 

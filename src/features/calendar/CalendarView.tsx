@@ -299,7 +299,7 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
             size="sm"
             variant="outline"
             onClick={() => setAnchorDate(new Date())}
-            className="h-8 px-3 text-xs"
+            className="h-10 md:h-8 px-3 text-xs"
           >
             Hôm nay
           </Button>
@@ -310,7 +310,7 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
               variant="ghost"
               onClick={() => handleNavigateRange(-1)}
               aria-label="Kỳ trước"
-              className="size-7"
+              className="size-9 md:size-7"
             >
               <ChevronLeft className="size-4" />
             </Button>
@@ -320,12 +320,12 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
               variant="ghost"
               onClick={() => handleNavigateRange(1)}
               aria-label="Kỳ sau"
-              className="size-7"
+              className="size-9 md:size-7"
             >
               <ChevronRight className="size-4" />
             </Button>
           </div>
-          <h1 className="font-heading text-lg font-semibold tracking-tight sm:text-xl tabular-nums">
+          <h1 className="font-heading text-base font-semibold tracking-tight sm:text-xl tabular-nums">
             {headerRangeLabel}
           </h1>
         </div>
@@ -339,9 +339,9 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
           >
             {(
               [
+                { id: 'agenda', label: 'Ngày' },
                 { id: 'week', label: 'Tuần' },
                 { id: 'month', label: 'Tháng' },
-                { id: 'agenda', label: 'Ngày' },
               ] as const
             ).map((m) => (
               <button
@@ -350,7 +350,7 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
                 data-testid={`calendar-view-${m.id}`}
                 onClick={() => setViewMode(m.id)}
                 className={cn(
-                  'rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 cursor-pointer',
+                  'min-h-[36px] md:min-h-0 rounded-md px-3 md:px-2.5 py-1 text-xs font-medium transition-all duration-150 cursor-pointer',
                   viewMode === m.id
                     ? 'bg-card text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
@@ -370,7 +370,7 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
             onClick={() => void handleEnablePush()}
             data-testid="calendar-enable-notif-btn"
             className={cn(
-              'h-8 gap-1.5 text-xs',
+              'h-10 md:h-8 gap-1.5 text-xs',
               pushStatus?.subscribed &&
                 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/15',
             )}
@@ -400,7 +400,7 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
             disabled={testPushBusy}
             onClick={() => void handleTestReminder()}
             data-testid="calendar-test-notif-btn"
-            className="h-8 gap-1.5 text-xs"
+            className="h-10 md:h-8 gap-1.5 text-xs"
           >
             {testPushBusy ? (
               <Loader2 className="size-3.5 animate-spin text-primary" />
@@ -417,7 +417,7 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
             variant="outline"
             onClick={() => setAutoScheduleOpen(true)}
             data-testid="calendar-auto-schedule-btn"
-            className="h-8 gap-1.5 text-xs border-cyan-500/35 bg-cyan-500/[0.08] text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/15"
+            className="h-10 md:h-8 gap-1.5 text-xs border-cyan-500/35 bg-cyan-500/[0.08] text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/15"
           >
             <Wand2 className="size-3.5" />
             <span>Tự xếp lịch hôm nay</span>
@@ -429,7 +429,7 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
             size="sm"
             onClick={() => openCreateAtSlot(todayKey)}
             data-testid="calendar-create-btn"
-            className="h-8 gap-1.5 text-xs"
+            className="h-10 md:h-8 gap-1.5 text-xs"
           >
             <Plus className="size-3.5" />
             <span>Tạo sự kiện</span>
@@ -467,7 +467,7 @@ export function CalendarView({ events, onTriggerTestReminder }: CalendarViewProp
               </p>
             ) : pushStatus?.needsIosInstall ? (
               <p className="font-medium text-foreground">
-                Trên iPhone: bấm <strong>Chia sẻ (Share) → Thêm vào MH chính</strong>, sau đó mở Personal Hub từ màn hình chính để bật thông báo đẩy khóa màn hình.
+                Trên iPhone: bấm <strong>Chia sẻ (Share) → Thêm vào MH chính</strong>, sau đó mở Orbit từ màn hình chính để bật thông báo đẩy khóa màn hình.
               </p>
             ) : (
               <p className="text-muted-foreground">

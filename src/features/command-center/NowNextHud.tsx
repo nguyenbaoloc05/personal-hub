@@ -92,7 +92,7 @@ export function NowNextHud({
       />
 
       {/* Clean Minimal Top Bar */}
-      <div className="relative flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 dark:border-white/[0.05] px-5 py-2.5 sm:px-6">
+      <div className="relative flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 dark:border-white/[0.05] px-4 py-2.5 sm:px-6">
         <div className="flex items-center gap-2 min-w-0">
           <span
             className={cn(
@@ -113,7 +113,7 @@ export function NowNextHud({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="hidden sm:inline-flex items-center rounded-md bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums">
             Tập trung hôm nay:
             <strong className="ml-1 font-mono text-foreground">{todayFocusMinutes}p</strong>
@@ -124,10 +124,10 @@ export function NowNextHud({
             variant="ghost"
             onClick={() => setAutoScheduleOpen(true)}
             data-testid="hud-auto-schedule-btn"
-            className="h-7 gap-1 px-2 text-xs text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 hover:text-cyan-700 dark:hover:text-cyan-300"
+            className="h-9 md:h-7 gap-1 px-2.5 md:px-2 text-xs text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 hover:text-cyan-700 dark:hover:text-cyan-300"
             title="Tự động xếp task chưa xong vào khoảng trống hôm nay"
           >
-            <Wand2 className="size-3" />
+            <Wand2 className="size-3.5 md:size-3" />
             <span className="hidden sm:inline">Tự xếp lịch hôm nay</span>
             <span className="sm:hidden">Xếp lịch</span>
           </Button>
@@ -136,9 +136,9 @@ export function NowNextHud({
             size="sm"
             variant="ghost"
             onClick={() => openAddDialog('now')}
-            className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+            className="h-9 md:h-7 gap-1.5 px-2.5 md:px-2 text-xs text-muted-foreground hover:text-foreground"
           >
-            <SlidersHorizontal className="size-3" />
+            <SlidersHorizontal className="size-3.5 md:size-3" />
             <span className="tabular-nums">Lịch ({todayEntries.length})</span>
           </Button>
           <Button
@@ -147,7 +147,7 @@ export function NowNextHud({
             variant="secondary"
             onClick={() => openAddDialog('now')}
             aria-label="Thêm khung giờ"
-            className="h-7 gap-1 px-2.5 text-xs"
+            className="h-9 md:h-7 gap-1 px-2.5 text-xs"
           >
             <Plus className="size-3.5" />
             <span className="hidden sm:inline">Thêm lịch</span>
@@ -158,20 +158,20 @@ export function NowNextHud({
       {/* Main 3-Panel HUD Grid with ultra-soft dividers */}
       <div className="relative grid grid-cols-1 divide-y divide-slate-200/60 dark:divide-white/[0.05] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
         {/* 1. Prominent Real-time Digital Clock */}
-        <div className="flex flex-col justify-center p-5 sm:p-6 lg:col-span-4">
+        <div className="flex flex-col justify-center p-4 sm:p-6 lg:col-span-4">
           <div
             data-testid="hud-clock"
-            className="font-mono text-5xl font-semibold tracking-tight tabular-nums text-foreground sm:text-[3.25rem] leading-none"
+            className="font-mono text-4xl font-semibold tracking-tight tabular-nums text-foreground sm:text-5xl md:text-[3.25rem] leading-none"
           >
             {formatClockSeconds(now)}
           </div>
-          <p className="mt-2.5 text-xs font-medium text-muted-foreground">
+          <p className="mt-2 text-xs font-medium text-muted-foreground">
             {formatFullDateVi(now)}
           </p>
         </div>
 
         {/* 2. Current Entry (Merged TimeBlock + CalendarEvent) */}
-        <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-4">
+        <div className="flex flex-col justify-between p-4 sm:p-6 lg:col-span-4">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
               <Radio className="size-3.5" />

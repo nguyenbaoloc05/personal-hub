@@ -336,7 +336,7 @@ export function LaunchLinksDialog({ open, onOpenChange }: LaunchLinksDialogProps
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       {listTab === 'work' && idx < 9 && (
-                        <kbd className="rounded border border-border bg-background px-1 py-0.2 font-mono text-[10px]">
+                        <kbd className="hidden md:inline-flex rounded border border-border bg-background px-1 py-0.2 font-mono text-[10px]">
                           Alt+{idx + 1}
                         </kbd>
                       )}

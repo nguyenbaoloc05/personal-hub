@@ -167,9 +167,10 @@ export function CleanDashboardView({
                 size="sm"
                 variant="outline"
                 onClick={onOpenQuickCapture}
-                className="h-8 text-xs"
+                className="h-10 md:h-8 text-xs"
               >
-                Ctrl+K
+                <span className="md:hidden">Ghi nhanh</span>
+                <span className="hidden md:inline">Ctrl+K</span>
               </Button>
               <Button
                 type="button"
@@ -178,7 +179,7 @@ export function CleanDashboardView({
                   setEditingTask(null)
                   setEditorOpen(true)
                 }}
-                className="h-8 gap-1.5 text-xs"
+                className="h-10 md:h-8 gap-1.5 text-xs"
               >
                 <Plus className="size-3.5" />
                 Thêm Task
@@ -197,7 +198,7 @@ export function CleanDashboardView({
                   type="button"
                   onClick={() => setFilter(tab.id)}
                   className={cn(
-                    'inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+                    'inline-flex min-h-[40px] md:min-h-0 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
                     active
                       ? 'border-primary bg-primary text-primary-foreground shadow-xs'
                       : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',

@@ -274,7 +274,7 @@ export function PomodoroView({ tasks, courses, sessions }: PomodoroViewProps) {
               <FocusAudioPlayer showNotificationToggle />
             </div>
 
-            <p className="mt-4 text-[11px] text-muted-foreground">
+            <p className="hidden md:block mt-4 text-[11px] text-muted-foreground">
               Phím tắt: <kbd className="rounded border border-border px-1 font-mono">Space</kbd> chạy/dừng
               • <kbd className="rounded border border-border px-1 font-mono">F</kbd> Focus Mode
             </p>

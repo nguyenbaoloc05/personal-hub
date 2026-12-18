@@ -331,6 +331,7 @@ function AuthenticatedWorkspace() {
         onLayoutModeChange={handleLayoutModeChange}
         onSelectTheme={handleSelectTheme}
         onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+        quickCaptureOpen={quickCaptureOpen}
         onOpenAgent={() => setAgentOpen((prev) => !prev)}
         agentOpen={agentOpen}
         onOpenShortcuts={() => setShortcutsOpen(true)}

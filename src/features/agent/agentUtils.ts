@@ -147,10 +147,89 @@ export function tokenizeMentions(text: string): MentionToken[] {
 }
 
 // ============================================================================
-// Optional Personal Gemini API Key (Stored ONLY in browser localStorage)
+// Personal Gemini API Key & Model (Stored ONLY in browser localStorage)
 // ============================================================================
 
 export const USER_GEMINI_KEY_STORAGE = 'pph-user-gemini-api-key'
+export const USER_GEMINI_MODEL_STORAGE = 'pph-user-gemini-model'
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+
+export const RECOMMENDED_GEMINI_MODELS: Array<{ id: string; label: string }> = [
+  { id: 'gemini-3.5-flash-lite', label: '3.5 Flash-Lite (Mặc định)' },
+  { id: 'gemini-3.6-flash', label: '3.6 Flash' },
+  { id: 'gemini-3.8-flash', label: '3.8 Flash' },
+  { id: 'gemini-2.5-flash', label: '2.5 Flash' },
+]
+
+export function sanitizeGeminiModelInput(raw: string): string {
+  const cleaned = raw.trim().replace(/^models\//i, '')
+  if (/^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$/.test(cleaned)) {
+    return cleaned
+  }
+  return DEFAULT_GEMINI_MODEL
+}
+
+export function getStoredUserGeminiModel(): string {
+  if (typeof window === 'undefined') return DEFAULT_GEMINI_MODEL
+  try {
+    const raw = window.localStorage.getItem(USER_GEMINI_MODEL_STORAGE) ?? ''
+    return raw.trim() ? sanitizeGeminiModelInput(raw) : DEFAULT_GEMINI_MODEL
+  } catch {
+    return DEFAULT_GEMINI_MODEL
+  }
+}
+
+export function setStoredUserGeminiModel(raw: string): string {
+  const cleaned = raw.trim() ? sanitizeGeminiModelInput(raw) : DEFAULT_GEMINI_MODEL
+  if (typeof window === 'undefined') return cleaned
+  try {
+    if (cleaned === DEFAULT_GEMINI_MODEL) {
+      window.localStorage.removeItem(USER_GEMINI_MODEL_STORAGE)
+    } else {
+      window.localStorage.setItem(USER_GEMINI_MODEL_STORAGE, cleaned)
+    }
+  } catch {
+    // Ignore restricted storage environments
+  }
+  return cleaned
+}
+
+export function formatModelBadgeLabel(model: string): string {
+  const clean = sanitizeGeminiModelInput(model)
+  return clean.replace(/^gemini-/i, '')
+}
+
+export function formatFriendlyAgentError(raw: string): string {
+  const trimmed = raw.trim()
+  if (!trimmed) return 'Không thể kết nối Hub Agent lúc này. Vui lòng thử lại.'
+
+  // Extract nested JSON message if an upstream error leaked a JSON blob
+  const jsonStart = trimmed.indexOf('{')
+  if (jsonStart !== -1) {
+    const prefix = trimmed.slice(0, jsonStart).trim()
+    const maybeJson = trimmed.slice(jsonStart)
+    try {
+      const parsed = JSON.parse(maybeJson) as {
+        error?: { message?: unknown; code?: unknown }
+        message?: unknown
+      }
+      const extracted =
+        typeof parsed?.error?.message === 'string'
+          ? parsed.error.message
+          : typeof parsed?.message === 'string'
+            ? parsed.message
+            : ''
+      if (extracted.trim()) {
+        const cleanExtracted = extracted.replace(/\s+/g, ' ').trim().slice(0, 180)
+        return prefix ? `${prefix.replace(/[:\s]+$/, '')}: ${cleanExtracted}` : cleanExtracted
+      }
+    } catch {
+      // Not valid JSON — fall through cleanly
+    }
+  }
+
+  return trimmed.replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').slice(0, 220)
+}
 
 export function getStoredUserGeminiKey(): string {
   if (typeof window === 'undefined') return ''

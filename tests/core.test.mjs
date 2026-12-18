@@ -82,10 +82,14 @@ const { emitPomodoroStartGesture, subscribePomodoroStartGesture } = await import
 )
 const {
   AGENT_MENTIONS,
+  DEFAULT_GEMINI_MODEL,
   detectActiveMentionQuery,
   filterAgentMentions,
+  formatFriendlyAgentError,
+  formatModelBadgeLabel,
   insertMentionAtCursor,
   maskApiKeyPreview,
+  sanitizeGeminiModelInput,
   tokenizeMentions,
   validateGeminiApiKeyInput,
 } = await import('@/features/agent/agentUtils')
@@ -1231,4 +1235,18 @@ test('Document PiP feature detection and compact/expanded window resize math', (
   assert.equal(collapse.deltaW, 0)
   assert.equal(collapse.deltaH, -96)
   assert.equal(collapse.outerTargetH, 118)
+})
+
+test('Hub Agent defaults to gemini-3.5-flash-lite, sanitizes custom models, and formats JSON errors cleanly', () => {
+  assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-3.5-flash-lite')
+  assert.equal(sanitizeGeminiModelInput('models/gemini-3.6-flash'), 'gemini-3.6-flash')
+  assert.equal(sanitizeGeminiModelInput('  gemini-3.5-flash-lite  '), 'gemini-3.5-flash-lite')
+  assert.equal(sanitizeGeminiModelInput('invalid model!'), 'gemini-3.5-flash-lite')
+  assert.equal(formatModelBadgeLabel('gemini-3.5-flash-lite'), '3.5-flash-lite')
+
+  const rawJsonErr =
+    'Lỗi Gemini API (404): {"error":{"code":404,"message":"models/gemini-2.5-flash is not found for API version v1beta","status":"NOT_FOUND"}}'
+  const friendly = formatFriendlyAgentError(rawJsonErr)
+  assert.equal(friendly.includes('{'), false)
+  assert.ok(friendly.includes('models/gemini-2.5-flash is not found'))
 })

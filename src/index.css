@@ -319,6 +319,15 @@
   .dark input[type="time"] {
     color-scheme: dark;
   }
+
+  /* Prevent iOS Safari / Android Chrome auto-zoom when focusing form fields on touch devices */
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
 }
 
 :root[data-theme="academic-paper"] h1,

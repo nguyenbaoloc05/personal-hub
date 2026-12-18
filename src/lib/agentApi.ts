@@ -1,5 +1,10 @@
 import { supabase } from '@/lib/supabase'
-import { getStoredUserGeminiKey, type AgentDomain } from '@/features/agent/agentUtils'
+import {
+  formatFriendlyAgentError,
+  getStoredUserGeminiKey,
+  getStoredUserGeminiModel,
+  type AgentDomain,
+} from '@/features/agent/agentUtils'
 
 export interface WebGroundingSource {
   title: string
@@ -49,6 +54,7 @@ export interface AgentChatResponse {
   clientActions: AgentClientAction[]
   mutatedDomains: AgentDomain[]
   keySource: 'user' | 'server' | 'none'
+  model?: string
 }
 
 export interface AgentConfirmResponse {
@@ -112,7 +118,7 @@ async function getAccessToken(): Promise<string> {
 
 export async function sendAgentMessage(
   message: string,
-  options?: { webSearch?: boolean },
+  options?: { webSearch?: boolean; model?: string },
 ): Promise<AgentChatResponse> {
   const personalKey = getStoredUserGeminiKey()
   if (!personalKey) {
@@ -122,6 +128,7 @@ export async function sendAgentMessage(
     )
   }
 
+  const activeModel = (options?.model?.trim() || getStoredUserGeminiModel()).trim()
   const token = await getAccessToken()
   const { url, apiKey } = getEdgeFunctionEndpoint()
   if (!url || !apiKey) {
@@ -133,6 +140,7 @@ export async function sendAgentMessage(
     apikey: apiKey,
     Authorization: `Bearer ${token}`,
     'x-user-gemini-key': personalKey,
+    'x-user-gemini-model': activeModel,
   }
 
   const res = await fetch(url, {
@@ -141,18 +149,19 @@ export async function sendAgentMessage(
     body: JSON.stringify({
       mode: 'chat',
       message,
+      model: activeModel,
       webSearch: Boolean(options?.webSearch),
     }),
   })
 
   const payload = (await res.json().catch(() => ({}))) as Record<string, unknown>
   if (!res.ok) {
-    const errText =
+    const rawErrText =
       typeof payload.error === 'string'
         ? payload.error
         : `Không thể kết nối Hub Agent (HTTP ${res.status}).`
     const code = typeof payload.code === 'string' ? payload.code : undefined
-    throw new AgentApiError(errText, code)
+    throw new AgentApiError(formatFriendlyAgentError(rawErrText), code)
   }
 
   return {
@@ -171,6 +180,7 @@ export async function sendAgentMessage(
       payload.keySource === 'user' || payload.keySource === 'server'
         ? payload.keySource
         : 'none',
+    model: typeof payload.model === 'string' ? payload.model : activeModel,
   }
 }
 

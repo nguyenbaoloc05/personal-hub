@@ -90,6 +90,7 @@ interface AppShellProps {
   onLayoutModeChange: (mode: LayoutMode) => void
   onSelectTheme: (theme: ThemeMode) => void
   onOpenQuickCapture: () => void
+  quickCaptureOpen?: boolean
   onOpenAgent: () => void
   agentOpen?: boolean
   onOpenShortcuts: () => void
@@ -139,6 +140,7 @@ export function AppShell({
   onLayoutModeChange,
   onSelectTheme,
   onOpenQuickCapture,
+  quickCaptureOpen = false,
   onOpenAgent,
   agentOpen = false,
   onOpenShortcuts,
@@ -244,7 +246,7 @@ export function AppShell({
     activeTab === 'pomodoro' || (layoutMode === 'clean' && activeTab === 'dashboard')
 
   return (
-    <div className="relative min-h-dvh bg-background text-foreground flex flex-col md:flex-row">
+    <div className="relative min-h-dvh overflow-x-clip bg-background text-foreground flex flex-col md:flex-row">
       {/* Subtle Dual-Accent Atmospheric Radial Glow */}
       <div
         aria-hidden="true"
@@ -728,12 +730,12 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex h-13 items-center justify-between gap-2 border-b border-border bg-sidebar/90 px-3.5 backdrop-blur-md md:hidden">
+      {/* Mobile Top Header (with iOS/Android safe-area-inset-top & >=40px touch buttons) */}
+      <header className="sticky top-0 z-30 flex min-h-13 items-center justify-between gap-2 border-b border-border bg-sidebar/92 px-3.5 pt-[env(safe-area-inset-top)] backdrop-blur-md md:hidden">
         <button
           type="button"
           onClick={() => onTabChange('dashboard')}
-          className="flex items-center gap-2 min-w-0 cursor-pointer"
+          className="flex min-h-[40px] items-center gap-2 min-w-0 cursor-pointer"
         >
           <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Orbit className="size-3.5" />
@@ -749,14 +751,14 @@ export function AppShell({
           </span>
         </button>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() =>
               onLayoutModeChange(layoutMode === 'clean' ? 'command-center' : 'clean')
             }
             data-testid="mobile-layout-toggle"
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-card/80 px-2 text-[11px] font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
+            className="inline-flex h-10 items-center gap-1 rounded-lg border border-border bg-card/80 px-2.5 text-[11px] font-medium text-foreground transition-colors hover:bg-accent cursor-pointer"
             title="Chuyển Clean Mode / Command Center"
           >
             {layoutMode === 'clean' ? (
@@ -782,9 +784,10 @@ export function AppShell({
 
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             onClick={onOpenQuickCapture}
             aria-label="Mở Quick Capture"
+            className="size-10"
           >
             <Search className="size-4" />
           </Button>
@@ -794,7 +797,7 @@ export function AppShell({
             onClick={onOpenAvatarPicker}
             data-testid="mobile-header-avatar-btn"
             aria-label="Đổi Avatar"
-            className="rounded-full transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            className="flex size-10 items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
           >
             <UserAvatar username={username} avatarUrl={avatarUrl} size="sm" />
           </button>
@@ -903,6 +906,7 @@ export function AppShell({
         {/* Orbit Dynamic Island — Floating Top-Center Live Activities Pill */}
         <DynamicIsland
           enabled={dynamicIslandEnabled}
+          suppressed={agentOpen || quickCaptureOpen || mobileMenuOpen}
           sidebarCollapsed={collapsed}
           calendarEvents={calendarEvents}
           isOnline={isOnline}
@@ -917,12 +921,12 @@ export function AppShell({
         <main className="flex-1 min-w-0">
           <div
             className={cn(
-              'mx-auto w-full px-5 md:px-8 lg:py-7',
-              dynamicIslandEnabled ? 'pt-14 pb-6 lg:pt-7' : 'py-6',
+              'mx-auto w-full px-3.5 sm:px-5 md:px-8 lg:py-7',
+              dynamicIslandEnabled ? 'pt-14 pb-6 lg:pt-7' : 'py-5',
               layoutMode === 'clean' ? 'max-w-5xl' : 'max-w-6xl',
               miniTimer?.visible && !hideMiniTimer && !dynamicIslandEnabled
-                ? 'pb-36 md:pb-10'
-                : 'pb-24 md:pb-10',
+                ? 'pb-[calc(9.5rem+env(safe-area-inset-bottom))] md:pb-10'
+                : 'pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-10',
             )}
           >
             {children}
@@ -989,7 +993,7 @@ export function AppShell({
             role="dialog"
             aria-label="Menu công cụ & AI Agent"
             data-testid="mobile-menu-sheet"
-            className="fixed bottom-16 left-3 right-3 z-50 rounded-2xl border border-border bg-card/96 p-3 shadow-2xl backdrop-blur-md space-y-2.5"
+            className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 rounded-2xl border border-border bg-card/96 p-3 shadow-2xl backdrop-blur-md space-y-2.5"
           >
             <div className="flex items-center justify-between px-1">
               <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -999,7 +1003,7 @@ export function AppShell({
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label="Đóng menu"
-                className="rounded-md p-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -1013,13 +1017,13 @@ export function AppShell({
                 onOpenAgent()
               }}
               data-testid="mobile-menu-agent-btn"
-              className="flex w-full items-center justify-between rounded-xl border border-primary/35 bg-primary/[0.10] px-3.5 py-2.5 text-left text-xs font-semibold text-foreground transition-colors hover:bg-primary/15 cursor-pointer"
+              className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-primary/35 bg-primary/[0.10] px-3.5 py-2.5 text-left text-xs font-semibold text-foreground transition-colors hover:bg-primary/15 cursor-pointer"
             >
               <span className="flex items-center gap-2.5">
                 <Sparkles className="size-4 text-primary" />
                 <span>Hub AI Agent</span>
               </span>
-              <span className="font-mono text-[10px] text-primary">Alt+A</span>
+              <span className="hidden md:inline font-mono text-[10px] text-primary">Alt+A</span>
             </button>
 
             <div className="grid grid-cols-2 gap-1.5">
@@ -1035,7 +1039,7 @@ export function AppShell({
                       onTabChange(item.id)
                     }}
                     className={cn(
-                      'flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer',
+                      'flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer',
                       active
                         ? 'border-primary/40 bg-primary/10 text-foreground'
                         : 'border-border/80 bg-background/60 text-muted-foreground hover:text-foreground',
@@ -1054,7 +1058,7 @@ export function AppShell({
                   onTabChange('settings')
                 }}
                 className={cn(
-                  'flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer',
+                  'flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors cursor-pointer',
                   activeTab === 'settings'
                     ? 'border-primary/40 bg-primary/10 text-foreground'
                     : 'border-border/80 bg-background/60 text-muted-foreground hover:text-foreground',
@@ -1070,7 +1074,7 @@ export function AppShell({
                   setMobileMenuOpen(false)
                   onOpenShortcuts()
                 }}
-                className="flex items-center gap-2 rounded-xl border border-border/80 bg-background/60 px-3 py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                className="hidden md:flex min-h-[44px] items-center gap-2 rounded-xl border border-border/80 bg-background/60 px-3 py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <Keyboard className="size-4 shrink-0" />
                 <span className="truncate">Phím tắt</span>
@@ -1107,11 +1111,11 @@ export function AppShell({
         </div>
       )}
 
-      {/* Mobile Bottom Tab Bar — Strictly 4 Primary Tabs + 1 Menu/AI Trigger (Zero Cramping) */}
+      {/* Mobile Bottom Tab Bar — Strictly 4 Primary Tabs + 1 Menu/AI Trigger with safe-area bottom */}
       <nav
         aria-label="Điều hướng di động"
         data-testid="mobile-bottom-nav"
-        className="fixed bottom-0 left-0 right-0 z-30 grid h-15 grid-cols-5 border-t border-border bg-background/92 px-1 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 grid min-h-[3.75rem] grid-cols-5 border-t border-border bg-background/94 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         {PRIMARY_NAV_ITEMS.map((item) => {
           const Icon = item.icon

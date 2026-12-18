@@ -55,6 +55,7 @@ import { cn } from '@/lib/utils'
 
 interface DynamicIslandProps {
   enabled: boolean
+  suppressed?: boolean
   sidebarCollapsed: boolean
   calendarEvents: CalendarEvent[]
   isOnline: boolean
@@ -69,6 +70,7 @@ const AMBIENT_PRESET_IDS = AMBIENT_PRESETS.map((p) => p.id)
 
 export function DynamicIsland({
   enabled,
+  suppressed = false,
   sidebarCollapsed,
   calendarEvents,
   isOnline,
@@ -232,12 +234,12 @@ export function DynamicIsland({
     }
   }, [])
 
-  // Close expanded panel cleanly when entering fullscreen Focus Mode or disabling Island
+  // Close expanded panel cleanly when entering fullscreen Focus Mode, suppressing, or disabling Island
   React.useEffect(() => {
-    if (!enabled || pomodoro.state.focusMode) {
+    if (!enabled || suppressed || pomodoro.state.focusMode) {
       setExpanded(false)
     }
-  }, [enabled, pomodoro.state.focusMode])
+  }, [enabled, suppressed, pomodoro.state.focusMode])
 
   // Close expanded panel on Esc key
   React.useEffect(() => {
@@ -269,7 +271,7 @@ export function DynamicIsland({
     return null
   }
 
-  const showInWebIsland = !pomodoro.state.focusMode
+  const showInWebIsland = !pomodoro.state.focusMode && !suppressed
 
   const clockLabel = formatTimeHHMM(new Date(nowMs))
   const pomoClock = formatClock(pomodoro.displayRemainingMs)
@@ -355,7 +357,7 @@ export function DynamicIsland({
       <div
         data-testid="dynamic-island-host"
         className={cn(
-          'pointer-events-none fixed inset-x-0 top-[58px] lg:top-[8px] z-50 flex justify-center px-3 transition-[left] duration-200 ease-out',
+          'pointer-events-none fixed inset-x-0 top-[calc(3.65rem+env(safe-area-inset-top))] lg:top-[8px] z-50 flex justify-center px-3 transition-[left] duration-200 ease-out',
           sidebarCollapsed ? 'md:left-[64px]' : 'md:left-[220px]',
         )}
       >
@@ -940,13 +942,13 @@ export function DynamicIsland({
                   type="button"
                   onClick={handleOpenQuickCaptureFromIsland}
                   data-testid="island-quick-capture-btn"
-                  className="flex items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-2.5 py-2 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/[0.13] cursor-pointer"
+                  className="flex min-h-[42px] md:min-h-0 items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-2.5 py-2 text-xs font-medium text-zinc-100 transition-colors hover:bg-white/[0.13] cursor-pointer"
                 >
                   <span className="flex items-center gap-1.5 truncate">
                     <Search className="size-3.5 shrink-0 text-zinc-300" />
                     <span className="truncate">Quick Capture</span>
                   </span>
-                  <kbd className="rounded border border-white/15 bg-black/40 px-1 py-0.5 font-mono text-[9px] text-zinc-300 shrink-0">
+                  <kbd className="hidden md:inline-flex rounded border border-white/15 bg-black/40 px-1 py-0.5 font-mono text-[9px] text-zinc-300 shrink-0">
                     {quickCaptureShortcut}
                   </kbd>
                 </button>
@@ -959,7 +961,7 @@ export function DynamicIsland({
                     borderColor: 'color-mix(in srgb, var(--island-accent-1) 35%, rgba(255,255,255,0.1))',
                     backgroundColor: 'color-mix(in srgb, var(--island-accent-1) 14%, rgba(255,255,255,0.04))',
                   }}
-                  className="flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-medium text-white transition-all hover:brightness-115 cursor-pointer"
+                  className="flex min-h-[42px] md:min-h-0 items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-medium text-white transition-all hover:brightness-115 cursor-pointer"
                 >
                   <span className="flex items-center gap-1.5 truncate">
                     <Sparkles
@@ -968,7 +970,7 @@ export function DynamicIsland({
                     />
                     <span className="truncate">AI Agent</span>
                   </span>
-                  <kbd className="rounded border border-white/15 bg-black/40 px-1 py-0.5 font-mono text-[9px] text-zinc-200 shrink-0">
+                  <kbd className="hidden md:inline-flex rounded border border-white/15 bg-black/40 px-1 py-0.5 font-mono text-[9px] text-zinc-200 shrink-0">
                     Alt+A
                   </kbd>
                 </button>

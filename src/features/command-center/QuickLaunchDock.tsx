@@ -64,16 +64,16 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
                     target="_blank"
                     rel="noopener noreferrer"
                     title={tooltip}
-                    className="group relative flex items-center gap-2 rounded-xl border border-slate-200/70 dark:border-white/[0.06] bg-muted/35 px-2 py-1.5 transition-all duration-150 hover:border-foreground/20 dark:hover:border-white/18 hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="group relative flex min-h-[44px] md:min-h-0 items-center gap-2 rounded-xl border border-slate-200/70 dark:border-white/[0.06] bg-muted/35 px-2.5 py-2 md:px-2 md:py-1.5 transition-all duration-150 hover:border-foreground/20 dark:hover:border-white/18 hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     <div className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/75 dark:border-white/[0.08] bg-background/90 shadow-2xs transition-transform duration-150 group-hover:scale-[1.04]">
                       <SiteFavicon url={item.url} id={item.id} name={item.name} />
                     </div>
-                    <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium leading-tight tracking-[-0.01em] text-foreground">
+                    <span className="min-w-0 flex-1 truncate text-xs md:text-[11.5px] font-medium leading-tight tracking-[-0.01em] text-foreground">
                       {item.name}
                     </span>
                     {shortcut && (
-                      <kbd className="pointer-events-none absolute right-1.5 top-1 rounded bg-background/90 px-1 py-0.2 font-mono text-[9px] text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-75">
+                      <kbd className="hidden md:inline-flex pointer-events-none absolute right-1.5 top-1 rounded bg-background/90 px-1 py-0.2 font-mono text-[9px] text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-75">
                         {shortcut}
                       </kbd>
                     )}
@@ -139,7 +139,7 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
                       aria-disabled="true"
                       data-testid={`break-link-${item.id}`}
                       title="Đang trong phiên Pomodoro Focus — tự mở khóa khi chuyển sang giờ nghỉ hoặc dừng timer"
-                      className="flex items-center gap-2 rounded-xl border border-transparent bg-muted/25 px-2 py-1.5 text-left opacity-45 grayscale-[45%] cursor-not-allowed select-none"
+                      className="flex min-h-[44px] md:min-h-0 items-center gap-2 rounded-xl border border-transparent bg-muted/25 px-2.5 py-2 md:px-2 md:py-1.5 text-left opacity-45 grayscale-[45%] cursor-not-allowed select-none"
                     >
                       <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                         <SiteFavicon url={item.url} id={item.id} name={item.name} muted />
@@ -160,7 +160,7 @@ export function QuickLaunchDock({ pomodoroStatus, pomodoroPhase }: QuickLaunchDo
                     rel="noopener noreferrer"
                     data-testid={`break-link-${item.id}`}
                     title={tooltip}
-                    className="group flex items-center gap-2 rounded-xl border border-slate-200/70 dark:border-white/[0.06] bg-muted/35 px-2 py-1.5 transition-all duration-150 hover:border-foreground/20 dark:hover:border-white/18 hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="group flex min-h-[44px] md:min-h-0 items-center gap-2 rounded-xl border border-slate-200/70 dark:border-white/[0.06] bg-muted/35 px-2.5 py-2 md:px-2 md:py-1.5 transition-all duration-150 hover:border-foreground/20 dark:hover:border-white/18 hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
                     <div className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/75 dark:border-white/[0.08] bg-background/90 shadow-2xs transition-transform duration-150 group-hover:scale-[1.04]">
                       <SiteFavicon url={item.url} id={item.id} name={item.name} />

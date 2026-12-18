@@ -58,10 +58,13 @@ import { cn } from '@/lib/utils'
 import { parseAndValidateBackup, type ParsedBackup } from '@/db/backup'
 import { getDefaultHubName, MAX_HUB_NAME_LENGTH } from '@/lib/hubName'
 import {
+  DEFAULT_GEMINI_MODEL,
   GEMINI_API_KEY_URL,
   getStoredUserGeminiKey,
+  getStoredUserGeminiModel,
   maskApiKeyPreview,
   setStoredUserGeminiKey,
+  setStoredUserGeminiModel,
 } from '@/features/agent/agentUtils'
 import { readLocalDexieSummary, type LocalDexieSummary } from '@/lib/supabaseRepository'
 import { emitDynamicIslandAlert } from '@/lib/dynamicIslandBridge'
@@ -94,6 +97,7 @@ export function SettingsView({
   const [hubNameError, setHubNameError] = React.useState<string | null>(null)
   const [savedGeminiKey, setSavedGeminiKey] = React.useState(() => getStoredUserGeminiKey())
   const [geminiKeyInput, setGeminiKeyInput] = React.useState(() => getStoredUserGeminiKey())
+  const [geminiModelInput, setGeminiModelInput] = React.useState(() => getStoredUserGeminiModel())
   const [showGeminiKey, setShowGeminiKey] = React.useState(false)
   const {
     settings,
@@ -177,12 +181,16 @@ export function SettingsView({
   const handleSavePersonalGeminiKey = (e: React.FormEvent) => {
     e.preventDefault()
     const saved = setStoredUserGeminiKey(geminiKeyInput)
+    const savedModel = setStoredUserGeminiModel(geminiModelInput || DEFAULT_GEMINI_MODEL)
     setSavedGeminiKey(saved)
     setGeminiKeyInput(saved)
+    setGeminiModelInput(savedModel)
     toast({
-      title: saved ? 'Đã lưu Gemini API Key cá nhân' : 'Đã xóa Gemini API Key cá nhân',
+      title: saved
+        ? `Đã lưu Gemini Key & Model (${savedModel})`
+        : 'Đã xóa Gemini API Key cá nhân',
       description: saved
-        ? 'Hub Agent đã sẵn sàng dùng key cá nhân lưu trên máy này.'
+        ? 'Hub Agent đã sẵn sàng dùng key và model lưu trên máy này.'
         : 'Bạn cần nhập lại API Key miễn phí để dùng Hub Agent.',
       variant: 'success',
     })
@@ -518,12 +526,18 @@ export function SettingsView({
               >
                 Google AI Studio
               </a>{' '}
-              để kích hoạt <span className="font-medium text-foreground">Hub Agent</span> (
-              <kbd className="rounded border border-border px-1 font-mono text-[10px]">Alt+A</kbd>).
-              Key chỉ lưu cục bộ trên trình duyệt máy bạn (<code className="font-mono">localStorage</code>), không cần thẻ ngân hàng và dùng hạn mức riêng.
+              để kích hoạt <span className="font-medium text-foreground">Hub Agent</span>
+              <span className="hidden md:inline">
+                {' '}
+                (
+                <kbd className="rounded border border-border px-1 font-mono text-[10px]">Alt+A</kbd>
+                )
+              </span>
+              . Key &amp; model chỉ lưu cục bộ trên trình duyệt máy bạn, không cần thẻ ngân hàng và
+              dùng hạn mức riêng.
             </p>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center">
+              <div className="relative sm:col-span-6">
                 <Input
                   id="settings-gemini-key"
                   data-testid="settings-gemini-key-input"
@@ -532,7 +546,7 @@ export function SettingsView({
                   onChange={(e) => setGeminiKeyInput(e.target.value)}
                   placeholder="Dán mã AIza... từ Google AI Studio"
                   autoComplete="off"
-                  className="h-8 pr-9 font-mono text-xs"
+                  className="h-10 md:h-8 pr-9 font-mono text-base md:text-xs"
                 />
                 <button
                   type="button"
@@ -543,15 +557,28 @@ export function SettingsView({
                   {showGeminiKey ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
                 </button>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="sm:col-span-3">
+                <Input
+                  id="settings-gemini-model"
+                  data-testid="settings-gemini-model-input"
+                  type="text"
+                  value={geminiModelInput}
+                  onChange={(e) => setGeminiModelInput(e.target.value)}
+                  placeholder={DEFAULT_GEMINI_MODEL}
+                  autoComplete="off"
+                  aria-label="Model Gemini"
+                  className="h-10 md:h-8 font-mono text-base md:text-xs"
+                />
+              </div>
+              <div className="flex items-center gap-2 sm:col-span-3 sm:justify-end">
                 <Button
                   type="submit"
                   size="sm"
                   variant="secondary"
                   data-testid="settings-save-gemini-key-btn"
-                  className="h-8 text-xs"
+                  className="h-10 md:h-8 flex-1 sm:flex-none text-xs"
                 >
-                  Lưu Key
+                  Lưu
                 </Button>
                 <Button
                   type="button"
@@ -560,7 +587,7 @@ export function SettingsView({
                   disabled={!savedGeminiKey && !geminiKeyInput.trim()}
                   onClick={handleClearPersonalGeminiKey}
                   data-testid="settings-clear-gemini-key-btn"
-                  className="h-8 text-xs"
+                  className="h-10 md:h-8 flex-1 sm:flex-none text-xs"
                 >
                   Xóa Key
                 </Button>

@@ -181,8 +181,8 @@ export function FocusModeOverlay() {
         </div>
       </div>
 
-      {/* Bottom Keyboard Hint */}
-      <div className="text-center text-xs text-muted-foreground">
+      {/* Bottom Keyboard Hint (Desktop only) */}
+      <div className="hidden md:block text-center text-xs text-muted-foreground">
         Nhấn <kbd className="rounded border border-border px-1.5 py-0.5 font-mono">Space</kbd> để
         chạy/tạm dừng •{' '}
         <kbd className="rounded border border-border px-1.5 py-0.5 font-mono">Esc</kbd> để thoát

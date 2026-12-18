@@ -42,14 +42,20 @@ import {
 } from '@/lib/agentApi'
 import {
   AGENT_MENTIONS,
+  DEFAULT_GEMINI_MODEL,
   detectActiveMentionQuery,
   filterAgentMentions,
+  formatFriendlyAgentError,
+  formatModelBadgeLabel,
   GEMINI_API_KEY_URL,
   getStoredUserGeminiKey,
+  getStoredUserGeminiModel,
   insertMentionAtCursor,
   maskApiKeyPreview,
   QUICK_AGENT_PROMPTS,
+  RECOMMENDED_GEMINI_MODELS,
   setStoredUserGeminiKey,
+  setStoredUserGeminiModel,
   tokenizeMentions,
   validateGeminiApiKeyInput,
   type AgentDomain,
@@ -110,10 +116,12 @@ function renderUserText(text: string): React.ReactNode {
 }
 
 export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
-  const { user } = useAuth()
+  const { user, displayHubName } = useAuth()
   const { refreshData } = useData()
   const pomodoro = usePomodoro()
   const { toast } = useToast()
+
+  const workspaceTitle = displayHubName?.trim() || 'Orbit'
 
   const [messages, setMessages] = React.useState<AgentMessageRecord[]>([])
   const [loadingHistory, setLoadingHistory] = React.useState(false)
@@ -123,10 +131,12 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
   const [errorBanner, setErrorBanner] = React.useState<string | null>(null)
   const [errorCode, setErrorCode] = React.useState<string | undefined>(undefined)
 
-  // BYOK personal Gemini API Key state (localStorage only)
+  // BYOK personal Gemini API Key & Model state (localStorage only)
   const [personalKey, setPersonalKey] = React.useState(() => getStoredUserGeminiKey())
+  const [personalModel, setPersonalModel] = React.useState(() => getStoredUserGeminiModel())
   const [keyPanelOpen, setKeyPanelOpen] = React.useState(false)
   const [keyDraft, setKeyDraft] = React.useState('')
+  const [modelDraft, setModelDraft] = React.useState(() => getStoredUserGeminiModel())
   const [showKeyDraft, setShowKeyDraft] = React.useState(false)
   const [keyFormError, setKeyFormError] = React.useState<string | null>(null)
 
@@ -156,12 +166,15 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
     setMentionIdx(0)
   }, [activeMention?.query])
 
-  // Sync key from localStorage & load chat history whenever drawer opens
+  // Sync key & model from localStorage & load chat history whenever drawer opens
   React.useEffect(() => {
     if (!open) return
     const latestKey = getStoredUserGeminiKey()
+    const latestModel = getStoredUserGeminiModel()
     setPersonalKey(latestKey)
     setKeyDraft(latestKey)
+    setPersonalModel(latestModel)
+    setModelDraft(latestModel)
     setKeyFormError(null)
     setErrorBanner(null)
     setErrorCode(undefined)
@@ -243,14 +256,17 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
       return
     }
     const saved = setStoredUserGeminiKey(keyDraft)
+    const savedModel = setStoredUserGeminiModel(modelDraft || DEFAULT_GEMINI_MODEL)
     setPersonalKey(saved)
     setKeyDraft(saved)
+    setPersonalModel(savedModel)
+    setModelDraft(savedModel)
     setKeyPanelOpen(false)
     setErrorBanner(null)
     setErrorCode(undefined)
     toast({
-      title: 'Đã kích hoạt Hub Agent với API Key cá nhân',
-      description: 'Key chỉ lưu trên trình duyệt máy bạn và dùng hạn mức riêng.',
+      title: `Đã lưu cấu hình Hub Agent (${formatModelBadgeLabel(savedModel)})`,
+      description: 'Key và model chỉ lưu trên trình duyệt máy bạn.',
       variant: 'success',
     })
     window.setTimeout(() => textareaRef.current?.focus(), 60)
@@ -327,7 +343,10 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
     setMessages((prev) => [...prev, optimisticUser])
 
     try {
-      const res = await sendAgentMessage(text, { webSearch: webSearchEnabled })
+      const res = await sendAgentMessage(text, {
+        webSearch: webSearchEnabled,
+        model: personalModel,
+      })
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== optimisticUser.id),
         res.userMessage,
@@ -370,9 +389,13 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
           setPersonalKey('')
           return
         }
-        setErrorBanner(err.message)
+        setErrorBanner(formatFriendlyAgentError(err.message))
       } else {
-        setErrorBanner(err instanceof Error ? err.message : 'Không thể gọi Hub Agent.')
+        setErrorBanner(
+          formatFriendlyAgentError(
+            err instanceof Error ? err.message : 'Không thể gọi Hub Agent.',
+          ),
+        )
       }
     } finally {
       setSending(false)
@@ -442,24 +465,24 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
 
   return (
     <>
-      {/* Subtle Backdrop */}
+      {/* Subtle Backdrop (Desktop only — Mobile opens fullscreen above Bottom Nav) */}
       <div
         aria-hidden="true"
         onClick={() => onOpenChange(false)}
-        className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[1px] animate-overlay-in"
+        className="hidden md:block fixed inset-0 z-40 bg-black/25 backdrop-blur-[1px] animate-overlay-in"
       />
 
-      {/* Slide-over Right Agent Drawer */}
+      {/* Fullscreen on Mobile (z-[60], 100dvh above Bottom Nav) / Slide-over Right Drawer on Desktop */}
       <aside
         role="dialog"
         aria-label="Hub AI Agent"
         data-testid="agent-drawer"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[460px] flex-col border-l border-border bg-card/96 text-card-foreground shadow-2xl backdrop-blur-md"
+        className="fixed inset-0 z-[60] flex h-[100dvh] w-full flex-col overflow-hidden bg-card text-card-foreground md:inset-y-0 md:left-auto md:right-0 md:z-50 md:h-auto md:max-w-[460px] md:border-l md:border-border md:bg-card/96 md:shadow-2xl md:backdrop-blur-md"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-border/80 px-4 py-3">
+        {/* Header with iOS/Android safe-area-inset-top */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/80 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:py-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/14 text-primary">
+            <div className="flex size-9 md:size-8 shrink-0 items-center justify-center rounded-lg bg-primary/14 text-primary">
               <Sparkles className="size-4" />
             </div>
             <div className="min-w-0">
@@ -467,8 +490,13 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                 <h2 className="font-heading truncate text-sm font-semibold tracking-tight">
                   Hub Agent
                 </h2>
-                <Badge variant="secondary" className="font-mono text-[9px] px-1.5 py-0">
-                  2.5-flash
+                <Badge
+                  variant="secondary"
+                  data-testid="agent-model-badge"
+                  title={`Model đang dùng: ${personalModel}`}
+                  className="max-w-[130px] truncate font-mono text-[9.5px] px-1.5 py-0"
+                >
+                  {formatModelBadgeLabel(personalModel)}
                 </Badge>
               </div>
               <p className="truncate font-mono text-[10px] text-muted-foreground">
@@ -488,18 +516,19 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                   size="icon-sm"
                   onClick={() => {
                     setKeyDraft(personalKey)
+                    setModelDraft(personalModel)
                     setKeyFormError(null)
                     setKeyPanelOpen((prev) => !prev)
                   }}
                   data-testid="agent-manage-key-btn"
-                  aria-label="Đổi hoặc xóa Gemini API Key"
-                  title="Đổi / Xóa Gemini API Key cá nhân"
+                  aria-label="Đổi API Key hoặc Model Gemini"
+                  title="Đổi API Key & Model Gemini"
                   className={cn(
-                    'size-7.5',
+                    'size-10 md:size-8',
                     keyPanelOpen ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  <KeyRound className="size-3.5" />
+                  <KeyRound className="size-4 md:size-3.5" />
                 </Button>
                 <Button
                   type="button"
@@ -509,12 +538,12 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                   onClick={() => void handleClearConversation()}
                   data-testid="agent-new-chat-btn"
                   title="Xóa lịch sử & bắt đầu hội thoại mới"
-                  className="h-7.5 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+                  className="h-10 min-w-[40px] md:h-8 md:min-w-0 gap-1 px-2.5 md:px-2 text-xs text-muted-foreground hover:text-foreground"
                 >
                   {clearing ? (
-                    <Loader2 className="size-3.5 animate-spin" />
+                    <Loader2 className="size-4 md:size-3.5 animate-spin" />
                   ) : (
-                    <RotateCcw className="size-3.5" />
+                    <RotateCcw className="size-4 md:size-3.5" />
                   )}
                   <span className="hidden sm:inline">Mới</span>
                 </Button>
@@ -527,23 +556,23 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
               onClick={() => onOpenChange(false)}
               aria-label="Đóng Hub Agent"
               data-testid="agent-close-btn"
-              className="size-7.5 text-muted-foreground hover:text-foreground"
+              className="size-10 md:size-8 text-muted-foreground hover:text-foreground"
             >
-              <X className="size-4" />
+              <X className="size-4.5 md:size-4" />
             </Button>
           </div>
         </div>
 
-        {/* Inline Key Management Panel (when user clicks the Key icon in chat header) */}
+        {/* Inline Key & Model Management Panel */}
         {hasPersonalKey && keyPanelOpen && (
           <div
             data-testid="agent-key-manager"
-            className="border-b border-border/80 bg-muted/35 px-4 py-3.5 space-y-3"
+            className="shrink-0 max-h-[60dvh] overflow-y-auto border-b border-border/80 bg-muted/35 px-4 py-3.5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <KeyRound className="size-3.5 text-primary" />
-                <span>Quản lý Gemini API Key cá nhân</span>
+                <span>Cài đặt API Key &amp; Model Gemini</span>
               </div>
               <a
                 href={GEMINI_API_KEY_URL}
@@ -555,30 +584,92 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                 <ExternalLink className="size-3" />
               </a>
             </div>
-            <form onSubmit={handleSaveApiKey} className="space-y-2.5">
-              <div className="relative">
-                <Input
-                  type={showKeyDraft ? 'text' : 'password'}
-                  value={keyDraft}
-                  onChange={(e) => {
-                    setKeyDraft(e.target.value)
-                    setKeyFormError(null)
-                  }}
-                  placeholder="AIzaSy..."
-                  autoComplete="off"
-                  data-testid="agent-key-edit-input"
-                  className="h-8.5 pr-9 font-mono text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowKeyDraft((prev) => !prev)}
-                  aria-label={showKeyDraft ? 'Ẩn API Key' : 'Hiện API Key'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+            <form onSubmit={handleSaveApiKey} className="space-y-3">
+              <div className="space-y-1">
+                <label
+                  htmlFor="agent-key-edit"
+                  className="text-[11px] font-medium text-muted-foreground"
                 >
-                  {showKeyDraft ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                </button>
+                  Gemini API Key cá nhân
+                </label>
+                <div className="relative">
+                  <Input
+                    id="agent-key-edit"
+                    type={showKeyDraft ? 'text' : 'password'}
+                    value={keyDraft}
+                    onChange={(e) => {
+                      setKeyDraft(e.target.value)
+                      setKeyFormError(null)
+                    }}
+                    placeholder="AIzaSy..."
+                    autoComplete="off"
+                    data-testid="agent-key-edit-input"
+                    className="h-10 md:h-8.5 pr-10 font-mono text-base md:text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowKeyDraft((prev) => !prev)}
+                    aria-label={showKeyDraft ? 'Ẩn API Key' : 'Hiện API Key'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 flex size-8 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    {showKeyDraft ? <EyeOff className="size-4 md:size-3.5" /> : <Eye className="size-4 md:size-3.5" />}
+                  </button>
+                </div>
               </div>
-              {keyFormError && <p className="text-[11px] text-destructive">{keyFormError}</p>}
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="agent-model-edit"
+                    className="text-[11px] font-medium text-muted-foreground"
+                  >
+                    Model Gemini (tự nhập được model mới)
+                  </label>
+                  {modelDraft.trim() !== DEFAULT_GEMINI_MODEL && (
+                    <button
+                      type="button"
+                      onClick={() => setModelDraft(DEFAULT_GEMINI_MODEL)}
+                      className="text-[10px] font-medium text-primary hover:underline cursor-pointer"
+                    >
+                      Về mặc định
+                    </button>
+                  )}
+                </div>
+                <Input
+                  id="agent-model-edit"
+                  type="text"
+                  value={modelDraft}
+                  onChange={(e) => setModelDraft(e.target.value)}
+                  placeholder={DEFAULT_GEMINI_MODEL}
+                  autoComplete="off"
+                  data-testid="agent-model-input"
+                  className="h-10 md:h-8.5 font-mono text-base md:text-xs"
+                />
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {RECOMMENDED_GEMINI_MODELS.map((m) => {
+                    const selected = modelDraft.trim() === m.id
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setModelDraft(m.id)}
+                        className={cn(
+                          'rounded-md border px-2 py-1 font-mono text-[10px] transition-colors cursor-pointer',
+                          selected
+                            ? 'border-primary bg-primary/14 font-semibold text-primary'
+                            : 'border-border/80 bg-background/70 text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {m.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {keyFormError && (
+                <p className="text-[11px] text-destructive break-words">{keyFormError}</p>
+              )}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Button
                   type="button"
@@ -586,9 +677,9 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                   variant="outline"
                   onClick={handleRemoveApiKey}
                   data-testid="agent-key-delete-btn"
-                  className="h-7.5 gap-1 text-xs text-destructive hover:text-destructive"
+                  className="h-10 md:h-8 gap-1 text-xs text-destructive hover:text-destructive"
                 >
-                  <Trash2 className="size-3" />
+                  <Trash2 className="size-3.5 md:size-3" />
                   Xóa Key
                 </Button>
                 <div className="flex items-center gap-1.5">
@@ -597,12 +688,12 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                     size="sm"
                     variant="ghost"
                     onClick={() => setKeyPanelOpen(false)}
-                    className="h-7.5 text-xs"
+                    className="h-10 md:h-8 text-xs"
                   >
                     Đóng
                   </Button>
-                  <Button type="submit" size="sm" className="h-7.5 text-xs">
-                    Lưu Key mới
+                  <Button type="submit" size="sm" className="h-10 md:h-8 text-xs">
+                    Lưu cấu hình
                   </Button>
                 </div>
               </div>
@@ -614,7 +705,7 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
         {!hasPersonalKey ? (
           <div
             data-testid="agent-byok-onboarding"
-            className="flex-1 overflow-y-auto px-4 py-5 space-y-4"
+            className="flex-1 overflow-y-auto px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4"
           >
             <div className="rounded-2xl border border-primary/25 bg-primary/[0.05] p-4 space-y-4">
               <div className="flex items-start gap-3">
@@ -626,8 +717,8 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                     Kích hoạt AI Agent bằng API Key riêng của bạn
                   </h3>
                   <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
-                    Chỉ mất ~30 giây thiết lập 1 lần duy nhất để dùng trợ lý Gemini 2.5 Flash điều
-                    khiển Lịch, Nhiệm vụ, Pomodoro và Tìm kiếm web.
+                    Chỉ mất ~30 giây thiết lập 1 lần duy nhất để dùng trợ lý Gemini điều khiển
+                    Lịch, Nhiệm vụ, Pomodoro và Tìm kiếm web trên {workspaceTitle}.
                   </p>
                 </div>
               </div>
@@ -687,26 +778,28 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                           placeholder="Dán mã AIza... vào đây"
                           autoComplete="off"
                           data-testid="agent-onboarding-key-input"
-                          className="h-9 pr-9 font-mono text-xs"
+                          className="h-10 md:h-9 pr-10 font-mono text-base md:text-xs"
                         />
                         <button
                           type="button"
                           onClick={() => setShowKeyDraft((prev) => !prev)}
                           aria-label={showKeyDraft ? 'Ẩn API Key' : 'Hiện API Key'}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 flex size-8 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
                         >
                           {showKeyDraft ? (
-                            <EyeOff className="size-3.5" />
+                            <EyeOff className="size-4 md:size-3.5" />
                           ) : (
-                            <Eye className="size-3.5" />
+                            <Eye className="size-4 md:size-3.5" />
                           )}
                         </button>
                       </div>
-                      {keyFormError && <p className="text-[11px] text-destructive">{keyFormError}</p>}
+                      {keyFormError && (
+                        <p className="text-[11px] text-destructive break-words">{keyFormError}</p>
+                      )}
                       <Button
                         type="submit"
                         data-testid="agent-activate-btn"
-                        className="w-full h-9 gap-1.5 text-xs font-medium"
+                        className="w-full h-10 md:h-9 gap-1.5 text-xs font-medium"
                       >
                         <CheckCircle2 className="size-3.5" />
                         Lưu &amp; Kích hoạt Agent
@@ -729,23 +822,23 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
         ) : (
           /* VIEW B: Active AI Agent Chat Workspace */
           <>
-            <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5 md:py-4 space-y-4">
               {loadingHistory ? (
                 <div className="flex flex-col items-center justify-center gap-2 py-16 text-xs text-muted-foreground">
                   <Loader2 className="size-5 animate-spin text-primary" />
                   <span>Đang tải hội thoại...</span>
                 </div>
               ) : messages.length === 0 ? (
-                <div className="space-y-4 py-3">
+                <div className="space-y-3.5 md:space-y-4 py-1 md:py-3">
                   <div className="rounded-xl border border-border/80 bg-muted/30 p-3.5 space-y-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                      <Bot className="size-4 text-primary" />
-                      <span>Trợ lý điều khiển trực tiếp Personal Hub</span>
+                      <Bot className="size-4 text-primary shrink-0" />
+                      <span className="truncate">Trợ lý điều khiển trực tiếp {workspaceTitle}</span>
                     </div>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      Gõ <kbd className="rounded border border-border bg-background px-1 font-mono text-[10px]">@</kbd>{' '}
-                      để gọi công cụ trong Hub hoặc bật <strong>Tìm kiếm web</strong> để tra cứu
-                      thông tin mới nhất trên Internet. Mọi lệnh xóa đều hỏi xác nhận trước.
+                      Chạm công cụ <span className="font-mono font-semibold text-foreground">@</span>{' '}
+                      để thao tác trong {workspaceTitle} hoặc bật <strong>Tìm kiếm web</strong> để
+                      tra cứu thông tin mới nhất. Mọi lệnh xóa đều hỏi xác nhận trước.
                     </p>
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {AGENT_MENTIONS.map((m) => (
@@ -754,7 +847,7 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                           type="button"
                           onClick={() => handleSelectMention(m.tag)}
                           className={cn(
-                            'rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium transition-transform active:scale-95 cursor-pointer',
+                            'min-h-[32px] md:min-h-0 rounded-md border px-2.5 md:px-2 py-1 md:py-0.5 font-mono text-[11px] md:text-[10px] font-medium transition-transform active:scale-95 cursor-pointer',
                             DOMAIN_TAG_COLORS[m.id],
                           )}
                         >
@@ -764,20 +857,26 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                     </div>
                   </div>
 
+                  {/* Quick Prompts: Horizontal scrollable compact chip bar on Mobile, stacked cards on Desktop */}
                   <div className="space-y-2">
                     <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                       Gợi ý nhanh
                     </p>
-                    <div className="space-y-1.5">
+                    <div
+                      data-testid="agent-quick-prompts"
+                      className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 md:mx-0 md:flex-col md:gap-1.5 md:overflow-visible md:px-0 md:pb-0"
+                    >
                       {QUICK_AGENT_PROMPTS.map((item) => (
                         <button
                           key={item.label}
                           type="button"
                           onClick={() => void handleSend(item.prompt)}
-                          className="flex w-full flex-col gap-0.5 rounded-lg border border-border/80 bg-background/60 px-3 py-2 text-left transition-colors hover:border-primary/40 hover:bg-accent/50 cursor-pointer"
+                          className="flex shrink-0 items-center rounded-full border border-border/80 bg-background/70 px-3.5 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-accent/50 cursor-pointer md:w-full md:flex-col md:items-start md:gap-0.5 md:rounded-lg md:px-3 md:py-2"
                         >
-                          <span className="text-xs font-medium text-foreground">{item.label}</span>
-                          <span className="line-clamp-1 text-[11px] text-muted-foreground">
+                          <span className="whitespace-nowrap text-xs font-medium text-foreground md:whitespace-normal">
+                            {item.label}
+                          </span>
+                          <span className="hidden md:block line-clamp-1 text-[11px] text-muted-foreground">
                             {item.prompt}
                           </span>
                         </button>
@@ -972,22 +1071,29 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
               )}
 
               {errorBanner && (
-                <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive space-y-2">
-                  <p className="leading-relaxed">{errorBanner}</p>
+                <div
+                  data-testid="agent-error-banner"
+                  className="overflow-hidden rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive space-y-2"
+                >
+                  <p className="break-words whitespace-pre-wrap leading-relaxed">{errorBanner}</p>
                   {(errorCode === 'INVALID_USER_API_KEY' ||
-                    errorBanner.toLowerCase().includes('api key')) && (
+                    errorCode === 'MODEL_NOT_FOUND' ||
+                    errorCode === 'RATE_LIMITED' ||
+                    errorBanner.toLowerCase().includes('api key') ||
+                    errorBanner.toLowerCase().includes('model')) && (
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
                       onClick={() => {
                         setKeyDraft(personalKey)
+                        setModelDraft(personalModel)
                         setKeyPanelOpen(true)
                       }}
-                      className="h-7 gap-1.5 text-[11px]"
+                      className="h-9 md:h-7.5 gap-1.5 text-[11px]"
                     >
                       <KeyRound className="size-3" />
-                      Đổi Gemini API Key
+                      Đổi Model / API Key
                     </Button>
                   )}
                 </div>
@@ -996,17 +1102,17 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
               <div ref={scrollEndRef} />
             </div>
 
-            {/* Composer + Web Search Toggle + Smart @mention Popup */}
-            <div className="relative border-t border-border/80 bg-background/70 p-3 space-y-2">
+            {/* Composer + Web Search Toggle + Smart @mention Popup (safe-area bottom protected) */}
+            <div className="relative shrink-0 border-t border-border/80 bg-background/85 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
               {mentionMenuOpen && (
                 <div
                   role="listbox"
                   aria-label="Chọn công cụ @mention"
                   data-testid="agent-mention-popup"
-                  className="absolute bottom-full left-3 right-3 mb-2 overflow-hidden rounded-xl border border-border bg-popover p-1.5 shadow-xl animate-popover-in"
+                  className="absolute bottom-full left-3 right-3 mb-2 max-h-60 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-xl animate-popover-in"
                 >
                   <div className="px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Công cụ tích hợp (↑↓ • Enter)
+                    Công cụ tích hợp <span className="hidden md:inline">(↑↓ • Enter)</span>
                   </div>
                   {mentionMatches.map((item, idx) => {
                     const Icon = DOMAIN_ICONS[item.id]
@@ -1023,7 +1129,7 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                         }}
                         onMouseEnter={() => setMentionIdx(idx)}
                         className={cn(
-                          'flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer',
+                          'flex w-full min-h-[44px] md:min-h-0 items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer',
                           active ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50',
                         )}
                       >
@@ -1060,15 +1166,15 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                     onClick={() => setWebSearchEnabled((prev) => !prev)}
                     data-testid="agent-web-search-toggle"
                     aria-pressed={webSearchEnabled}
-                    title="Bật Google Search Grounding để tra cứu thông tin mới nhất trên Internet (tự tách riêng request với custom tools)"
+                    title="Bật Google Search Grounding để tra cứu thông tin mới nhất trên Internet"
                     className={cn(
-                      'inline-flex h-6.5 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-all cursor-pointer',
+                      'inline-flex h-9 md:h-7 items-center gap-1.5 rounded-full border px-3 md:px-2.5 text-xs md:text-[11px] font-medium transition-all cursor-pointer',
                       webSearchEnabled
                         ? 'border-cyan-500/45 bg-cyan-500/14 text-cyan-600 dark:text-cyan-300 shadow-2xs'
                         : 'border-border/80 bg-muted/45 text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    <Globe className="size-3" />
+                    <Globe className="size-3.5 md:size-3" />
                     <span>Tìm kiếm web</span>
                     <span
                       className={cn(
@@ -1091,15 +1197,15 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                         textareaRef.current?.setSelectionRange(next.length, next.length)
                       })
                     }}
-                    className="inline-flex h-6.5 items-center gap-1 rounded-full border border-border/80 bg-muted/45 px-2 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    className="inline-flex h-9 md:h-7 items-center gap-1 rounded-full border border-border/80 bg-muted/45 px-3 md:px-2 text-xs md:text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                     title="Gắn thẻ @calendar, @todo, @pomodoro..."
                   >
-                    <AtSign className="size-3" />
+                    <AtSign className="size-3.5 md:size-3" />
                     <span>Công cụ</span>
                   </button>
                 </div>
 
-                <kbd className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">
+                <kbd className="hidden md:inline-flex rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[9px] text-muted-foreground">
                   Alt+A
                 </kbd>
               </div>
@@ -1107,7 +1213,7 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
               <div className="flex items-end gap-2">
                 <textarea
                   ref={textareaRef}
-                  rows={2}
+                  rows={1}
                   value={input}
                   onChange={(e) => {
                     setInput(e.target.value)
@@ -1147,12 +1253,12 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                   }}
                   placeholder={
                     webSearchEnabled
-                      ? 'Hỏi thông tin mới nhất trên web (hoặc kết hợp @scratchpad / @todo)...'
+                      ? 'Hỏi thông tin mới nhất trên web...'
                       : 'Hỏi Agent hoặc gõ @ để chọn công cụ...'
                   }
                   disabled={sending}
                   data-testid="agent-input"
-                  className="max-h-32 min-h-[42px] flex-1 resize-none rounded-lg border border-input bg-card px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="max-h-32 min-h-[44px] flex-1 resize-none rounded-xl border border-input bg-card px-3 py-2.5 text-base md:text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 />
 
                 <Button
@@ -1162,12 +1268,12 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
                   onClick={() => void handleSend()}
                   aria-label="Gửi tin nhắn cho AI Agent"
                   data-testid="agent-send-btn"
-                  className="size-9 shrink-0"
+                  className="size-11 md:size-10 shrink-0 rounded-xl"
                 >
                   {sending ? (
-                    <Loader2 className="size-4 animate-spin" />
+                    <Loader2 className="size-4.5 md:size-4 animate-spin" />
                   ) : (
-                    <Send className="size-4" />
+                    <Send className="size-4.5 md:size-4" />
                   )}
                 </Button>
               </div>
