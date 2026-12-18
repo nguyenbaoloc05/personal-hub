@@ -90,6 +90,16 @@ const {
   validateGeminiApiKeyInput,
 } = await import('@/features/agent/agentUtils')
 const { parseMarkdownBlocks } = await import('@/features/agent/markdownParser')
+const { emitDynamicIslandAlert, subscribeDynamicIslandAlerts } = await import(
+  '@/lib/dynamicIslandBridge'
+)
+const {
+  cycleAmbientPresetId,
+  findUpcomingCalendarEvent,
+  formatTimeHHMM,
+  formatUpcomingCountdown,
+  resolveIslandCompactMode,
+} = await import('@/features/dynamic-island/dynamicIslandUtils')
 const {
   base64UrlToBytes,
   bytesToBase64Url,
@@ -1026,4 +1036,158 @@ test('parseMarkdownBlocks parses code blocks, GFM tables, lists, headings, and b
   assert.equal(blocks[3].type, 'ul')
   assert.equal(blocks[4].type, 'ol')
   assert.equal(blocks[5].type, 'blockquote')
+})
+
+test('Dynamic Island resolves Live Activity priority, 30-minute upcoming events, and ambient preset cycling', () => {
+  // Priority order: alert > split > pomodoro > audio > upcoming > idle
+  assert.equal(
+    resolveIslandCompactMode({
+      hasAlert: true,
+      pomodoroStatus: 'running',
+      audioPlaying: true,
+      hasUpcomingEvent: true,
+    }),
+    'alert',
+  )
+  assert.equal(
+    resolveIslandCompactMode({
+      hasAlert: false,
+      pomodoroStatus: 'running',
+      audioPlaying: true,
+      hasUpcomingEvent: true,
+    }),
+    'split',
+  )
+  assert.equal(
+    resolveIslandCompactMode({
+      hasAlert: false,
+      pomodoroStatus: 'paused',
+      audioPlaying: false,
+      hasUpcomingEvent: true,
+    }),
+    'pomodoro',
+  )
+  assert.equal(
+    resolveIslandCompactMode({
+      hasAlert: false,
+      pomodoroStatus: 'idle',
+      audioPlaying: true,
+      hasUpcomingEvent: true,
+    }),
+    'audio',
+  )
+  assert.equal(
+    resolveIslandCompactMode({
+      hasAlert: false,
+      pomodoroStatus: 'idle',
+      audioPlaying: false,
+      hasUpcomingEvent: true,
+    }),
+    'upcoming',
+  )
+  assert.equal(
+    resolveIslandCompactMode({
+      hasAlert: false,
+      pomodoroStatus: 'idle',
+      audioPlaying: false,
+      hasUpcomingEvent: false,
+    }),
+    'idle',
+  )
+
+  const refNow = new Date(2026, 11, 18, 10, 0, 0) // 10:00:00
+  const events = [
+    {
+      id: 'ev-allday',
+      title: 'Sự kiện cả ngày',
+      description: '',
+      location: '',
+      startAt: new Date(2026, 11, 18, 0, 0, 0).toISOString(),
+      endAt: new Date(2026, 11, 18, 23, 59, 59).toISOString(),
+      allDay: true,
+      color: 'personal',
+      recurrence: 'none',
+      recurrenceDays: [],
+      recurrenceUntil: null,
+      reminders: [10],
+      createdAt: 1,
+      updatedAt: 1,
+    },
+    {
+      id: 'ev-far',
+      title: 'Họp chiều muộn',
+      description: '',
+      location: '',
+      startAt: new Date(2026, 11, 18, 10, 45, 0).toISOString(), // 45m away (>30m)
+      endAt: new Date(2026, 11, 18, 11, 30, 0).toISOString(),
+      allDay: false,
+      color: 'work',
+      recurrence: 'none',
+      recurrenceDays: [],
+      recurrenceUntil: null,
+      reminders: [10],
+      createdAt: 2,
+      updatedAt: 2,
+    },
+    {
+      id: 'ev-soon-recurring',
+      title: 'Standup nhóm Orbit',
+      description: '',
+      location: 'Meet',
+      startAt: new Date(2026, 11, 14, 10, 18, 0).toISOString(), // daily recurring at 10:18
+      endAt: new Date(2026, 11, 14, 10, 35, 0).toISOString(),
+      allDay: false,
+      color: 'project',
+      recurrence: 'daily',
+      recurrenceDays: [],
+      recurrenceUntil: null,
+      reminders: [10],
+      createdAt: 3,
+      updatedAt: 3,
+    },
+  ]
+
+  const upcoming = findUpcomingCalendarEvent(events, refNow.getTime(), 30)
+  assert.ok(upcoming)
+  assert.equal(upcoming.eventId, 'ev-soon-recurring')
+  assert.equal(upcoming.minutesUntil, 18)
+  assert.equal(upcoming.startTimeLabel, '10:18')
+  assert.equal(formatUpcomingCountdown(upcoming.minutesUntil), 'còn 18p')
+  assert.equal(formatUpcomingCountdown(0), 'Sắp bắt đầu')
+  assert.equal(formatTimeHHMM(new Date(2026, 11, 18, 8, 5, 0)), '08:05')
+
+  // Outside 30m window returns null
+  const noneSoon = findUpcomingCalendarEvent([events[0], events[1]], refNow.getTime(), 30)
+  assert.equal(noneSoon, null)
+
+  // Ambient preset cycling wraps cleanly
+  const ids = ['deep-coding', 'night-rain', 'reading']
+  assert.equal(cycleAmbientPresetId(null, ids, 1), 'deep-coding')
+  assert.equal(cycleAmbientPresetId('deep-coding', ids, 1), 'night-rain')
+  assert.equal(cycleAmbientPresetId('reading', ids, 1), 'deep-coding')
+  assert.equal(cycleAmbientPresetId('deep-coding', ids, -1), 'reading')
+})
+
+test('Dynamic Island Live Alert bridge emits 4s alerts and unsubscribes cleanly', () => {
+  const received = []
+  const unsubscribe = subscribeDynamicIslandAlerts((alert) => received.push(alert))
+
+  const emitted = emitDynamicIslandAlert({
+    kind: 'cheer',
+    emoji: '🔥',
+    title: '@alice vừa thả 🔥',
+    subtitle: 'Phòng Deep Focus',
+  })
+
+  assert.equal(received.length, 1)
+  assert.equal(received[0].id, emitted.id)
+  assert.equal(received[0].durationMs, 4000)
+  assert.equal(received[0].emoji, '🔥')
+
+  unsubscribe()
+  emitDynamicIslandAlert({
+    kind: 'pomodoro',
+    title: 'Hoàn thành phiên Focus!',
+  })
+  assert.equal(received.length, 1)
 })

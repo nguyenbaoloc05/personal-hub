@@ -80,6 +80,8 @@
   --scrollbar-thumb: #2e2e38;
   --glow-primary: rgba(16, 185, 129, 0.12);
   --glow-secondary: rgba(6, 182, 212, 0.09);
+  --island-accent-1: #34d399;
+  --island-accent-2: #22d3ee;
 }
 
 /* ============================================================================
@@ -119,6 +121,8 @@
   --scrollbar-thumb: #d1c6b4;
   --glow-primary: rgba(159, 18, 57, 0.075);
   --glow-secondary: rgba(180, 83, 9, 0.075);
+  --island-accent-1: #fb7185;
+  --island-accent-2: #fbbf24;
 }
 
 /* ============================================================================
@@ -158,6 +162,8 @@
   --scrollbar-thumb: #b4cebe;
   --glow-primary: rgba(21, 128, 61, 0.08);
   --glow-secondary: rgba(13, 148, 136, 0.08);
+  --island-accent-1: #4ade80;
+  --island-accent-2: #2dd4bf;
 }
 
 /* ============================================================================
@@ -197,6 +203,8 @@
   --scrollbar-thumb: #dfbed3;
   --glow-primary: rgba(219, 39, 119, 0.085);
   --glow-secondary: rgba(139, 92, 246, 0.09);
+  --island-accent-1: #f472b6;
+  --island-accent-2: #c084fc;
 }
 
 /* ============================================================================
@@ -236,6 +244,8 @@
   --scrollbar-thumb: #bccde2;
   --glow-primary: rgba(37, 99, 235, 0.08);
   --glow-secondary: rgba(14, 165, 233, 0.085);
+  --island-accent-1: #60a5fa;
+  --island-accent-2: #38bdf8;
 }
 
 /* ============================================================================
@@ -275,6 +285,8 @@
   --scrollbar-thumb: #3c4276;
   --glow-primary: rgba(168, 85, 247, 0.17);
   --glow-secondary: rgba(244, 63, 94, 0.13);
+  --island-accent-1: #c084fc;
+  --island-accent-2: #fb7185;
 }
 
 /* ============================================================================
@@ -597,5 +609,81 @@
   .focus-wave-bar {
     animation: none;
     transform: scaleY(0.75);
+  }
+}
+
+/* ============================================================================
+   Orbit Dynamic Island — Glossy Obsidian Glass & Spring Morphing
+   ============================================================================ */
+.dynamic-island-surface {
+  background: linear-gradient(180deg, rgba(22, 24, 32, 0.94) 0%, rgba(10, 11, 16, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 12px 32px -8px rgba(15, 23, 42, 0.42),
+    0 2px 8px -2px rgba(15, 23, 42, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+
+.dark .dynamic-island-surface {
+  background: linear-gradient(180deg, rgba(16, 17, 24, 0.93) 0%, rgba(6, 7, 11, 0.96) 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 14px 38px -8px rgba(0, 0, 0, 0.78),
+    0 2px 10px -2px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.dynamic-island-surface[data-active-glow="true"] {
+  border-color: color-mix(in srgb, var(--island-accent-1) 42%, rgba(255, 255, 255, 0.14));
+  box-shadow:
+    0 14px 36px -8px rgba(0, 0, 0, 0.55),
+    0 0 0 1px color-mix(in srgb, var(--island-accent-1) 18%, transparent),
+    0 0 22px -6px color-mix(in srgb, var(--island-accent-1) 36%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.island-wave-bar {
+  transform-origin: bottom center;
+  background: linear-gradient(180deg, var(--island-accent-2), var(--island-accent-1));
+  animation: focus-audio-wave 0.95s ease-in-out infinite;
+}
+
+@keyframes island-alert-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.island-alert-bar {
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--island-accent-1), var(--island-accent-2));
+  animation: island-alert-countdown var(--island-alert-ms, 4000ms) linear forwards;
+}
+
+@keyframes island-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-island-content {
+  animation: island-content-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island-wave-bar,
+  .island-alert-bar,
+  .animate-island-content {
+    animation: none;
   }
 }

@@ -18,6 +18,7 @@ import { AvatarPickerDialog } from '@/features/auth/AvatarPickerDialog'
 import { useToast } from '@/components/ui/toast'
 import { useData } from '@/store/DataContext'
 import { getTodayKey } from '@/lib/date'
+import { emitDynamicIslandAlert } from '@/lib/dynamicIslandBridge'
 import { sendDesktopNotification } from '@/lib/sound'
 import { isTaskInFilter } from '@/features/todo/taskUtils'
 import { QuickCaptureDialog } from '@/features/todo/QuickCaptureDialog'
@@ -162,6 +163,12 @@ function AuthenticatedWorkspace() {
           now >= tool.cooldownUntil
         ) {
           void setAiToolStatus(tool.id, 'ready').then(() => {
+            emitDynamicIslandAlert({
+              kind: 'system',
+              title: `${tool.name} đã hồi quota`,
+              subtitle: 'Trạng thái đã tự động chuyển về Ready',
+              actionTab: 'ai',
+            })
             sendDesktopNotification(
               `${tool.name} đã hồi quota!`,
               'Trạng thái đã tự động chuyển về Ready.',
@@ -337,6 +344,12 @@ function AuthenticatedWorkspace() {
         todayCount={todayCount}
         isOnline={isOnline}
         isSyncing={isSyncing}
+        dynamicIslandEnabled={settings.dynamicIslandEnabled}
+        calendarEvents={calendarEvents}
+        onOpenPomodoroTab={() => {
+          setFocusSubTab('pomodoro')
+          setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro')
+        }}
         miniTimer={miniTimer}
       >
       {!isOnline && (
@@ -523,8 +536,14 @@ function AuthenticatedWorkspace() {
       <FocusModeOverlay />
 
       <FloatingAudioDock
-        visible={!pomodoro.state.focusMode && !isViewingEmbeddedAudioPlayer}
-        hasMobileMiniTimer={Boolean(miniTimer?.visible && !isViewingEmbeddedAudioPlayer)}
+        visible={
+          !settings.dynamicIslandEnabled &&
+          !pomodoro.state.focusMode &&
+          !isViewingEmbeddedAudioPlayer
+        }
+        hasMobileMiniTimer={Boolean(
+          miniTimer?.visible && !isViewingEmbeddedAudioPlayer && !settings.dynamicIslandEnabled,
+        )}
         onOpenAudioPanel={() => {
           setFocusSubTab('pomodoro')
           setActiveTab(layoutMode === 'clean' ? 'dashboard' : 'pomodoro')

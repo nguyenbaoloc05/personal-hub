@@ -10,6 +10,7 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { useToast } from '@/components/ui/toast'
 import { formatClock, getTodayKey } from '@/lib/date'
 import { formatHubDocumentTitle } from '@/lib/hubName'
+import { emitDynamicIslandAlert } from '@/lib/dynamicIslandBridge'
 import { emitPomodoroStartGesture } from '@/lib/focusAudioBridge'
 import { playChime, sendDesktopNotification, unlockAudio } from '@/lib/sound'
 import { createId } from '@/lib/utils'
@@ -144,6 +145,14 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
               : `Đã hoàn thành ${actualMinutes} phút tập trung. Nghỉ giải lao thôi!`,
           )
 
+          emitDynamicIslandAlert({
+            kind: 'pomodoro',
+            title: 'Hoàn thành phiên Focus!',
+            subtitle: selectedTask
+              ? `+${actualMinutes}p • ${selectedTask.title}`
+              : `+${actualMinutes} phút tập trung • Nghỉ giải lao nhé!`,
+          })
+
           toast({
             title: 'Hoàn thành phiên tập trung!',
             description: selectedTask
@@ -172,6 +181,12 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
             'Hết giờ nghỉ giải lao',
             'Sẵn sàng quay lại phiên tập trung tiếp theo!',
           )
+
+          emitDynamicIslandAlert({
+            kind: 'pomodoro',
+            title: 'Hết giờ nghỉ giải lao',
+            subtitle: 'Sẵn sàng cho phiên tập trung tiếp theo!',
+          })
 
           toast({
             title: 'Hết giờ nghỉ giải lao',

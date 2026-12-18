@@ -146,6 +146,7 @@ export interface AppSettings {
   breakLinks: LaunchLink[]
   focusPlaylists: FocusPlaylistItem[]
   onboardingCompleted: boolean
+  dynamicIslandEnabled: boolean
 }
 
 export interface ActivePomodoroState {
@@ -298,6 +299,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   breakMinutes: 5,
   dailyFocusGoalMinutes: 60,
   onboardingCompleted: true,
+  dynamicIslandEnabled: true,
   workLinks: [
     {
       id: 'blackboard',

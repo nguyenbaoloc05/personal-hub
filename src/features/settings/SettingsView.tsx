@@ -19,6 +19,7 @@ import {
   RefreshCw,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
   User,
@@ -63,6 +64,7 @@ import {
   setStoredUserGeminiKey,
 } from '@/features/agent/agentUtils'
 import { readLocalDexieSummary, type LocalDexieSummary } from '@/lib/supabaseRepository'
+import { emitDynamicIslandAlert } from '@/lib/dynamicIslandBridge'
 import { playChime, unlockAudio } from '@/lib/sound'
 
 interface SettingsViewProps {
@@ -705,6 +707,47 @@ export function SettingsView({
                   </p>
                 </div>
               </button>
+            </div>
+          </div>
+
+          <Separator />
+
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Sparkles className="size-4 text-primary" />
+              <div>
+                <p className="text-sm font-medium">Hiển thị Dynamic Island</p>
+                <p className="text-xs text-muted-foreground">
+                  Viên thuốc Live Activities nổi ở giữa trên cùng cho Pomodoro, Focus Audio, sự kiện
+                  Lịch sắp tới và thông báo động.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {settings.dynamicIslandEnabled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="test-dynamic-island-alert-btn"
+                  onClick={() => {
+                    emitDynamicIslandAlert({
+                      kind: 'agent',
+                      title: 'Dynamic Island đang hoạt động',
+                      subtitle: 'Bấm vào viên thuốc phía trên để mở bảng điều khiển nhanh.',
+                    })
+                  }}
+                  className="h-7 px-2.5 text-xs"
+                >
+                  Thử thông báo
+                </Button>
+              )}
+              <Switch
+                checked={settings.dynamicIslandEnabled}
+                onCheckedChange={(checked) => void patchSettings({ dynamicIslandEnabled: checked })}
+                data-testid="dynamic-island-toggle"
+                aria-label="Hiển thị Dynamic Island"
+              />
             </div>
           </div>
 

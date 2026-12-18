@@ -55,6 +55,7 @@ import {
   type AgentDomain,
 } from './agentUtils'
 import { AgentMarkdown } from './AgentMarkdown'
+import { emitDynamicIslandAlert } from '@/lib/dynamicIslandBridge'
 import { cn } from '@/lib/utils'
 
 interface AgentDrawerProps {
@@ -339,6 +340,25 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
       if (res.clientActions.length > 0) {
         void executeClientActions(res.clientActions)
       }
+
+      const executedActions = res.assistantMessage.toolActions.filter(
+        (a) => a.status === 'executed',
+      )
+      if (executedActions.length > 0 || res.clientActions.length > 0) {
+        const primarySummary =
+          executedActions[0]?.summary ??
+          (res.clientActions[0]?.type === 'start_pomodoro'
+            ? `Đã bắt đầu Pomodoro ${res.clientActions[0].minutes ?? 25} phút`
+            : 'Đã cập nhật không gian làm việc')
+        emitDynamicIslandAlert({
+          kind: 'agent',
+          title:
+            executedActions.length > 1
+              ? `AI Agent hoàn tất ${executedActions.length} tác vụ`
+              : 'AI Agent đã thực thi',
+          subtitle: primarySummary,
+        })
+      }
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== optimisticUser.id))
       if (!overrideText) {
@@ -386,6 +406,11 @@ export function AgentDrawer({ open, onOpenChange }: AgentDrawerProps) {
       )
       if (decision === 'confirm' && res.mutatedDomains.length > 0) {
         void refreshData(true)
+        emitDynamicIslandAlert({
+          kind: 'agent',
+          title: 'AI Agent đã thực thi',
+          subtitle: res.action.summary,
+        })
         toast({
           title: res.action.summary,
           variant: 'success',

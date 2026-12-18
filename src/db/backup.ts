@@ -374,6 +374,10 @@ export function parseAndValidateBackup(jsonText: string): ParsedBackup {
         typeof data.settings.onboardingCompleted === 'boolean'
           ? data.settings.onboardingCompleted
           : true,
+      dynamicIslandEnabled:
+        typeof data.settings.dynamicIslandEnabled === 'boolean'
+          ? data.settings.dynamicIslandEnabled
+          : true,
     }
   }
 

@@ -24,6 +24,7 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { usePomodoro } from '@/features/pomodoro/PomodoroContext'
 import { useToast } from '@/components/ui/toast'
 import { supabase } from '@/lib/supabase'
+import { emitDynamicIslandAlert } from '@/lib/dynamicIslandBridge'
 import { formatClock } from '@/lib/date'
 import type { StudyRoom, StudyRoomLeaderboardEntry } from '@/db/types'
 import {
@@ -85,6 +86,8 @@ export function StudyRoomPanel() {
     () => rooms.find((r) => r.id === activeRoomId) ?? null,
     [rooms, activeRoomId],
   )
+  const activeRoomNameRef = React.useRef<string | null>(null)
+  activeRoomNameRef.current = activeRoom?.name ?? null
 
   // Live 1s tick for real-time countdowns of focusing room members
   React.useEffect(() => {
@@ -133,6 +136,12 @@ export function StudyRoomPanel() {
     const leftPct = 14 + Math.floor(Math.random() * 72)
     setCheers((prev) => [...prev.slice(-10), { id, emoji, fromUsername: fromUser, leftPct }])
     setLastCheerText(`@${fromUser} vừa cổ vũ ${emoji}`)
+    emitDynamicIslandAlert({
+      kind: 'cheer',
+      emoji,
+      title: `@${fromUser} vừa thả ${emoji}`,
+      subtitle: activeRoomNameRef.current ? `Phòng ${activeRoomNameRef.current}` : 'Phòng học chung',
+    })
     window.setTimeout(() => {
       setCheers((prev) => prev.filter((c) => c.id !== id))
     }, 2200)

@@ -32,7 +32,8 @@ import { Button } from '@/components/ui/button'
 import { useTheme } from './ThemeProvider'
 import { ThemePickerPopover } from './ThemePicker'
 import { UserAvatar } from '@/features/auth/UserAvatar'
-import type { LayoutMode, NavTab, ThemeMode } from '@/db/types'
+import { DynamicIsland } from '@/features/dynamic-island/DynamicIsland'
+import type { CalendarEvent, LayoutMode, NavTab, ThemeMode } from '@/db/types'
 import { formatClock } from '@/lib/date'
 import { getDefaultHubName, MAX_HUB_NAME_LENGTH } from '@/lib/hubName'
 import { getQuickCaptureShortcutLabel } from '@/lib/platform'
@@ -102,6 +103,9 @@ interface AppShellProps {
   todayCount: number
   isOnline?: boolean
   isSyncing?: boolean
+  dynamicIslandEnabled?: boolean
+  calendarEvents?: CalendarEvent[]
+  onOpenPomodoroTab?: () => void
   miniTimer?: MiniTimerInfo
   children: React.ReactNode
 }
@@ -148,6 +152,9 @@ export function AppShell({
   todayCount,
   isOnline = true,
   isSyncing = false,
+  dynamicIslandEnabled = true,
+  calendarEvents = [],
+  onOpenPomodoroTab,
   miniTimer,
   children,
 }: AppShellProps) {
@@ -803,7 +810,7 @@ export function AppShell({
       >
         {/* Ultra-Clean Desktop Top Header: Page Title (left) + Layout, Theme, Avatar, Sign Out (right) */}
         <header className="hidden md:flex sticky top-0 z-20 h-13 items-center justify-between gap-4 border-b border-slate-200/60 dark:border-white/[0.05] bg-background/75 px-6 lg:px-8 backdrop-blur-md">
-          <h2 className="font-heading truncate text-sm font-semibold tracking-tight text-foreground">
+          <h2 className="font-heading max-w-[180px] lg:max-w-[250px] truncate text-sm font-semibold tracking-tight text-foreground">
             {activeNavItem?.label ?? displayHubName}
           </h2>
 
@@ -819,29 +826,33 @@ export function AppShell({
                 type="button"
                 onClick={() => onLayoutModeChange('clean')}
                 data-testid="layout-btn-clean"
+                title="Clean Mode"
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 cursor-pointer',
+                  'inline-flex items-center gap-1.5 rounded-md py-1 text-xs font-medium transition-all duration-150 cursor-pointer',
+                  dynamicIslandEnabled ? 'px-2 2xl:px-2.5' : 'px-2.5',
                   layoutMode === 'clean'
                     ? 'bg-card text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 <Columns2 className="size-3.5" />
-                Clean
+                <span className={cn(dynamicIslandEnabled && 'hidden 2xl:inline')}>Clean</span>
               </button>
               <button
                 type="button"
                 onClick={() => onLayoutModeChange('command-center')}
                 data-testid="layout-btn-command-center"
+                title="Command Center"
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 cursor-pointer',
+                  'inline-flex items-center gap-1.5 rounded-md py-1 text-xs font-medium transition-all duration-150 cursor-pointer',
+                  dynamicIslandEnabled ? 'px-2 2xl:px-2.5' : 'px-2.5',
                   layoutMode === 'command-center'
                     ? 'bg-card text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 <LayoutGrid className="size-3.5" />
-                Command
+                <span className={cn(dynamicIslandEnabled && 'hidden 2xl:inline')}>Command</span>
               </button>
             </div>
 
@@ -859,11 +870,19 @@ export function AppShell({
               type="button"
               onClick={onOpenAvatarPicker}
               data-testid="header-avatar-btn"
-              title="Bấm để đổi Avatar"
-              className="inline-flex items-center gap-2 rounded-full border border-border bg-card/80 py-1 pl-1 pr-2.5 text-xs font-medium transition-all duration-150 hover:border-foreground/20 dark:hover:border-white/20 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+              title={`@${username ?? 'user'} — Bấm để đổi Avatar`}
+              className={cn(
+                'inline-flex items-center gap-2 rounded-full border border-border bg-card/80 text-xs font-medium transition-all duration-150 hover:border-foreground/20 dark:hover:border-white/20 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
+                dynamicIslandEnabled ? 'p-1 2xl:py-1 2xl:pl-1 2xl:pr-2.5' : 'py-1 pl-1 pr-2.5',
+              )}
             >
               <UserAvatar username={username} avatarUrl={avatarUrl} size="xs" />
-              <span className="max-w-[110px] truncate font-mono text-[11px] text-foreground">
+              <span
+                className={cn(
+                  'max-w-[110px] truncate font-mono text-[11px] text-foreground',
+                  dynamicIslandEnabled && 'hidden 2xl:inline',
+                )}
+              >
                 @{username ?? 'user'}
               </span>
             </button>
@@ -881,13 +900,29 @@ export function AppShell({
           </div>
         </header>
 
+        {/* Orbit Dynamic Island — Floating Top-Center Live Activities Pill */}
+        <DynamicIsland
+          enabled={dynamicIslandEnabled}
+          sidebarCollapsed={collapsed}
+          calendarEvents={calendarEvents}
+          isOnline={isOnline}
+          isSyncing={isSyncing}
+          onOpenQuickCapture={onOpenQuickCapture}
+          onOpenAgent={onOpenAgent}
+          onNavigate={onTabChange}
+          onOpenPomodoroTab={onOpenPomodoroTab ?? (() => onTabChange('pomodoro'))}
+        />
+
         {/* Main Content */}
         <main className="flex-1 min-w-0">
           <div
             className={cn(
-              'mx-auto w-full px-5 py-6 md:px-8 md:py-7',
+              'mx-auto w-full px-5 md:px-8 lg:py-7',
+              dynamicIslandEnabled ? 'pt-14 pb-6 lg:pt-7' : 'py-6',
               layoutMode === 'clean' ? 'max-w-5xl' : 'max-w-6xl',
-              miniTimer?.visible && !hideMiniTimer ? 'pb-36 md:pb-10' : 'pb-24 md:pb-10',
+              miniTimer?.visible && !hideMiniTimer && !dynamicIslandEnabled
+                ? 'pb-36 md:pb-10'
+                : 'pb-24 md:pb-10',
             )}
           >
             {children}
@@ -895,8 +930,8 @@ export function AppShell({
         </main>
       </div>
 
-      {/* Mobile Floating Mini-Timer */}
-      {miniTimer?.visible && !hideMiniTimer && (
+      {/* Mobile Floating Mini-Timer (superseded automatically when Dynamic Island is enabled) */}
+      {miniTimer?.visible && !hideMiniTimer && !dynamicIslandEnabled && (
         <div className="fixed bottom-16 left-3 right-3 z-30 flex items-center justify-between gap-2 rounded-xl border border-border bg-card/90 px-3.5 py-2.5 shadow-lg backdrop-blur-md md:hidden">
           <button
             type="button"

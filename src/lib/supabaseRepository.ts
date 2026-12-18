@@ -381,6 +381,8 @@ function mapSettingsRow(row: Record<string, unknown> | null): {
     focusPlaylists: sanitizeFocusPlaylists(row.focus_playlists, DEFAULT_FOCUS_PLAYLISTS),
     onboardingCompleted:
       typeof row.onboarding_completed === 'boolean' ? row.onboarding_completed : true,
+    dynamicIslandEnabled:
+      typeof row.dynamic_island_enabled === 'boolean' ? row.dynamic_island_enabled : true,
   }
 
   const activePomodoro: ActivePomodoroState =
@@ -689,6 +691,7 @@ export async function upsertUserSettingsRemote(
     payload.break_links = patch.settings.breakLinks
     payload.focus_playlists = patch.settings.focusPlaylists
     payload.onboarding_completed = patch.settings.onboardingCompleted
+    payload.dynamic_island_enabled = patch.settings.dynamicIslandEnabled
   }
   if (patch.activePomodoro) {
     payload.active_pomodoro = patch.activePomodoro

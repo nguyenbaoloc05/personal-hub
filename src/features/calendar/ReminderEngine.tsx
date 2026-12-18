@@ -2,6 +2,7 @@ import * as React from 'react'
 import { BellRing, Check, Clock, MapPin, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { CalendarColor, CalendarEvent } from '@/db/types'
+import { emitDynamicIslandAlert } from '@/lib/dynamicIslandBridge'
 import { playChime, sendDesktopNotification, unlockAudio } from '@/lib/sound'
 import {
   CALENDAR_COLOR_META,
@@ -106,6 +107,12 @@ export function useCalendarReminderEngine(events: CalendarEvent[], soundEnabled:
       }
       const bodyParts = [alert.reminderText, alert.timeRange]
       if (alert.location) bodyParts.push(alert.location)
+      emitDynamicIslandAlert({
+        kind: 'calendar',
+        title: alert.title,
+        subtitle: `${alert.reminderText} • ${alert.timeRange}`,
+        actionTab: 'calendar',
+      })
       sendDesktopNotification(alert.title, bodyParts.join(' • '))
     },
     [soundEnabled],

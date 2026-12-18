@@ -166,6 +166,7 @@ create table if not exists public.user_settings (
   ai_prompt_draft jsonb not null default '{"context":"","request":"","updatedAt":0}'::jsonb,
   ai_tools_initialized boolean not null default false,
   onboarding_completed boolean not null default false,
+  dynamic_island_enabled boolean not null default true,
   updated_at timestamptz not null default now()
 );
 
@@ -908,3 +909,9 @@ create policy "agent_messages_update_own" on public.agent_messages
 drop policy if exists "agent_messages_delete_own" on public.agent_messages;
 create policy "agent_messages_delete_own" on public.agent_messages
   for delete using ((select auth.uid()) = user_id);
+
+-- ============================================================================
+-- Migration: Dynamic Island visibility toggle (user_settings)
+-- ============================================================================
+alter table public.user_settings
+  add column if not exists dynamic_island_enabled boolean not null default true;
